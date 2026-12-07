@@ -5,15 +5,15 @@
 const MODES = {
   1: { nome: 'Il colpevole è tra noi', breve: 'Ognuno è un sospettato. Uno di voi è l’assassino e lo sa.', min: 1, durata: 60,
        come: ['Con 3 o più giocatori ognuno riceve in segreto un personaggio, con alibi, segreto e obiettivo. L’assassino è sempre uno di voi.', 'Con 1 o 2 giocatori siete solo investigatori: i sei sospettati li muove il gioco.', 'Tre round di prove, tre prove per round. Discutete, mentite se serve, poi accusate.'] },
-  2: { nome: 'La squadra investigativa', breve: 'Sei specialisti, 15 indizi, 14 ore di indagine.', min: 1, durata: 60,
+  2: { nome: 'La squadra investigativa', breve: 'Ognuno ha una specialità: medico legale, scientifica, archivio, informatori. Il tempo non basta per tutto.', min: 1, durata: 60,
        come: ['Ognuno ha una o più specialità: detective, medico legale, scientifica, archivista, profiler, informatore.', 'Ogni indizio costa da 1 a 3 ore. Ne avete 14: non potete aprirli tutti.', 'Scegliete bene cosa indagare, poi accusate colpevole, movente e metodo.'] },
   3: { nome: 'Rashomon', breve: 'Sei testimoni, sei versioni. Qualcuno mente.', min: 1, durata: 55,
        come: ['Ognuno presta la voce a uno o più testimoni e legge la sua versione degli orari.', 'Le prove arrivano una alla volta. Avete 4 domande gratuite, le altre costano punti.', 'Trovate il colpevole e, per un bonus, chi ha mentito.'] },
   4: { nome: 'Il traditore', breve: 'Come la squadra, ma uno di voi lavora per l’assassino.', min: 4, durata: 60,
        come: ['Si gioca in 4–6. Ognuno ha le sue specialità; uno riceve in segreto la verità e il compito di depistare.', 'Il traditore deve far accusare un innocente preciso, con tre argomenti pronti.', 'Alla fine accusate il colpevole e provate a smascherare il traditore.'] },
-  5: { nome: 'L’assassino colpisce ancora', breve: 'Quattro atti. Alla fine del secondo, un altro morto.', min: 1, durata: 50,
+  5: { nome: 'L’assassino colpisce ancora', breve: 'Il tempo passa, e mentre indagate l’assassino colpisce di nuovo.', min: 1, durata: 50,
        come: ['Il caso si apre un atto alla volta, circa 12 minuti l’uno. Ogni atto ha tre indizi, uno per specialità.', 'Prima del terzo atto l’assassino colpisce di nuovo.', 'Potete accusare in qualsiasi momento: prima lo fate, più punti prendete, se avete ragione.'] },
-  6: { nome: 'Il caso irrisolto', breve: 'Un fascicolo d’epoca, tre enigmi, tre documenti sigillati.', min: 1, durata: 60,
+  6: { nome: 'Il caso irrisolto', breve: 'Un fascicolo d’epoca, documenti sigillati, cifrari ed enigmi da risolvere.', min: 1, durata: 60,
        come: ['Leggete i documenti d’archivio. Tre sono sigillati.', 'Ogni enigma risolto (cifrari, date, calligrafie, mappe) apre un documento.', 'Quando avete letto abbastanza, riaprite il caso: chi fu, perché e come.'] },
   7: { nome: 'Il processo', breve: 'Accusa contro difesa. L’imputato è davvero colpevole?', min: 1, durata: 65,
        come: ['Il tavolo si divide in accusa e difesa. Ognuno ha le sue prove.', 'Quattro testimoni, due domande ciascuno: decidete quali fare.', 'Il verdetto: colpevole o innocente? E se innocente, chi è stato?'] }
