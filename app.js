@@ -52,14 +52,15 @@ const ICON = {
 };
 
 // ---------- stato ----------
-const S = { stories: [], byId: {}, game: load(KEY_GAME, null), done: load(KEY_DONE, {}), tab: null, setup: { n: 4, names: load(KEY_NAMES, []) } };
+const S = { stories: [], long: [], byId: {}, filter: 'all', game: load(KEY_GAME, null), done: load(KEY_DONE, {}), tab: null, setup: { n: 4, names: load(KEY_NAMES, []) } };
 const save = () => store(KEY_GAME, S.game);
 const story = () => S.game && S.byId[S.game.id];
 
 // ---------- avvio ----------
-fetch('data/storie.json').then((r) => r.json()).then((list) => {
-  S.stories = list;
+Promise.all([fetch('data/storie.json').then((r) => r.json()), fetch('data/indagini.json').then((r) => r.json()).catch(() => [])]).then(([list, long]) => {
+  S.stories = list; S.long = long;
   for (const s of list) S.byId[s.id] = s;
+  for (const s of long) { igPrepare(s); S.byId[s.id] = s; }
   if (S.game && !S.byId[S.game.id]) S.game = null;
   render();
 }).catch(() => { $app.innerHTML = '<p class="loading">Non riesco ad aprire l’archivio delle storie. Se hai aperto il file direttamente, avvialo da un server (vedi README).</p>'; });
@@ -104,25 +105,36 @@ function viewHome() {
   const solved = Object.keys(S.done).length;
   const modes = Object.entries(MODES).map(([n, m]) => {
     const tot = S.stories.filter((x) => x.modalita === +n).length;
-    const ok = S.stories.filter((x) => x.modalita === +n && S.done[x.id]).length;
+    const lg = S.long.filter((x) => x.modalita === +n).length;
+    const ok = [...S.stories, ...S.long].filter((x) => x.modalita === +n && S.done[x.id] != null).length;
     return `<a class="mode" href="#/modalita/${n}">
       <span class="n">MODALITÀ ${n}</span>
       <span class="t">${esc(m.nome)}</span>
       <span class="d">${esc(m.breve)}</span>
-      <span class="meta">${m.min > 1 ? m.min + '–6' : '1–6'} GIOCATORI · ${m.durata}′ · ${tot} CASI${ok ? ` · ${ok} RISOLTI` : ''}</span>
+      <span class="meta">${m.min > 1 ? m.min + '–6' : '1–6'} GIOCATORI · ${lg ? `${lg} INDAGINI · ` : ''}${tot} CASI BREVI${ok ? ` · ${ok} RISOLTI` : ''}</span>
     </a>`;
   }).join('');
+  const longs = S.long.map((x) => caseCard(x, true)).join('');
   return `
-  <div class="row" style="justify-content:space-between;margin-bottom:14px"><span class="kicker">Archivio casi · vol. I</span><span class="stamp">RISERVATO</span></div>
+  <div class="row" style="justify-content:space-between;margin-bottom:14px"><span class="kicker">Archivio casi · vol. II</span><span class="stamp">RISERVATO</span></div>
   <h1>SolveIt</h1>
-  <p class="lead mt" style="margin-top:10px">${S.stories.length} fascicoli aperti, sette modi di indagare. Scegliete un caso, distribuite i ruoli, chiudetelo entro un’ora.</p>
+  <p class="lead mt" style="margin-top:10px">Sette modi di indagare. ${S.long.length} indagini complete, da un'ora e mezza, con luoghi da perquisire e persone da mettere alle strette. E ${S.stories.length} casi brevi per una sera veloce.</p>
   ${resume}
+  ${longs ? `<div class="row mt2" style="margin-bottom:10px"><span class="kicker">Le indagini complete</span></div><div class="stack tight">${longs}</div>` : ''}
   <div class="row mt2" style="margin-bottom:10px"><span class="kicker">Sette modi di indagare</span><span class="spacer"></span>${solved ? `<span class="small">${solved} casi chiusi</span>` : ''}</div>
   <div class="modes">${modes}</div>
   ${bar(`<button class="btn" data-act="random">${ICON.dice} Caso a sorpresa</button>`)}`;
 }
+function caseCard(s, showMode) {
+  return `<a class="card" href="#/caso/${s.id}">
+      <span class="code">${code(s.id)}</span>
+      <span class="body"><span class="t">${esc(s.titolo)}</span><span class="m">${showMode ? esc(MODES[s.modalita].nome) + ' · ' : ''}${esc(s.luogo)} · ${esc(s.epoca)}</span></span>
+      ${S.done[s.id] != null ? `<span class="stamp green r">CHIUSO · ${S.done[s.id]}</span>` : `<span class="diff" aria-label="difficoltà ${s.difficolta} su 5">${diff(s.difficolta)}</span>`}
+    </a>`;
+}
 function progressLabel(g, s) {
   const m = s.modalita;
+  if (g.long && g.phase === 'gioco') return igProgress(g, s);
   if (g.phase === 'ruoli' || g.phase === 'prologo') return 'ruoli distribuiti';
   if (g.phase === 'accusa') return 'all’accusa';
   if (m === 1) return `round ${g.round} di 3`;
@@ -137,17 +149,15 @@ function progressLabel(g, s) {
 function viewMode(n) {
   const m = MODES[n];
   const list = S.stories.filter((x) => x.modalita === n).sort((a, b) => a.difficolta - b.difficolta || a.id.localeCompare(b.id));
+  const longs = S.long.filter((x) => x.modalita === n);
   return `${topBar('#/', `Modalità ${n} di 7`)}
   <h1>${esc(m.nome)}</h1>
   <p class="lead" style="margin-top:10px">${esc(m.breve)}</p>
   <div class="dashed stack tight mt"><span class="kicker">Come si gioca</span>${m.come.map((c) => `<p style="font-size:14.5px">— ${esc(c)}</p>`).join('')}</div>
-  <div class="row mt2" style="margin-bottom:10px"><span class="kicker">${list.length} fascicoli</span></div>
-  <div class="stack tight">${list.map((s) => `
-    <a class="card" href="#/caso/${s.id}">
-      <span class="code">${code(s.id)}</span>
-      <span class="body"><span class="t">${esc(s.titolo)}</span><span class="m">${esc(s.luogo)} · ${esc(s.epoca)}</span></span>
-      ${S.done[s.id] != null ? `<span class="stamp green r">CHIUSO · ${S.done[s.id]}</span>` : `<span class="diff" aria-label="difficoltà ${s.difficolta} su 5">${diff(s.difficolta)}</span>`}
-    </a>`).join('')}</div>`;
+  ${longs.length ? `<div class="row mt2" style="margin-bottom:10px"><span class="kicker">Indagini complete · circa 90 minuti</span></div>
+  <div class="stack tight">${longs.map((s) => caseCard(s)).join('')}</div>` : ''}
+  <div class="row mt2" style="margin-bottom:10px"><span class="kicker">Casi brevi · ${list.length} fascicoli</span></div>
+  <div class="stack tight">${list.map((s) => caseCard(s)).join('')}</div>`;
 }
 
 // ---------- scheda del caso + preparazione ----------
@@ -165,7 +175,12 @@ function viewCase(s) {
     <h1 style="font-size:clamp(28px,6vw,38px)">${esc(s.titolo)}</h1>
     <span class="diff" aria-label="difficoltà ${s.difficolta} su 5">Difficoltà ${diff(s.difficolta)}</span>
     <p class="lead">Vittima: <b>${esc(s.vittima.nome)}</b>, ${esc(s.vittima.chi.charAt(0).toLowerCase() + s.vittima.chi.slice(1))}.</p>
+    ${isLong(s) ? `<p class="small">Indagine completa · ${s.luoghi.length} luoghi · ${s.persone.length} persone · circa ${s.durata} minuti di gioco</p>` : '<p class="small">Caso breve · circa un\u2019ora</p>'}
   </div>
+  ${isLong(s) ? `<div class="dashed stack tight mt"><span class="kicker">Come si gioca un'indagine</span>
+    <p style="font-size:14.5px">— Avete una giornata d'indagine, dalle ${s.orologio.inizio} alle ${s.orologio.fine}. Esaminare un dettaglio costa mezz'ora, una domanda un quarto d'ora: il tempo non basta per tutto.</p>
+    <p style="font-size:14.5px">— Entrate nei luoghi, interrogate le persone. Quando trovate una prova, nuove domande si aprono: mettete i testimoni davanti alle loro bugie.</p>
+    <p style="font-size:14.5px">— Alla fine rispondete a ${s.deduzioni.length} domande: chi, come, perché, e i dettagli che lo dimostrano.</p></div>` : ''}
   <div class="stack mt2">
     <span class="kicker">Quanti siete al tavolo?</span>
     <div class="counts" role="group" aria-label="Numero di giocatori">${counts}</div>
@@ -184,7 +199,7 @@ function startGame(id) {
   store(KEY_NAMES, S.setup.names);
   const players = names.map((name) => ({ name, ruoli: [], pg: null }));
   const g = { id, mode: m, players, phase: 'ruoli', pass: 0, show: false, start: null, hints: 0, penalty: 0, notes: '',
-    round: 1, open: [], prove: 1, asked: [], atto: 1, revealed: [], solved: {}, wrong: {}, gaveUp: {}, wq: [], traitor: null,
+    long: false, round: 1, open: [], prove: 1, asked: [], atto: 1, revealed: [], solved: {}, wrong: {}, gaveUp: {}, wq: [], traitor: null,
     acc: { colpevole: null, movente: null, metodo: null, verdetto: null, bugiardi: [], traditore: null }, result: null };
   const order = shuffle(players.map((_, i) => i));
   if (ROLES[m]) ROLES[m].forEach((r, i) => players[order[i % n]].ruoli.push(r));
@@ -196,6 +211,7 @@ function startGame(id) {
     shuffle([culprit, ...others]).forEach((pid, i) => { players[i].pg = pid; });
   }
   if (m === 4) g.traitor = Math.floor(Math.random() * n);
+  if (isLong(s)) igInit(g, s);
   S.game = g; S.tab = null; save(); go('#/partita');
 }
 
@@ -204,8 +220,9 @@ function viewGame() {
   const g = S.game, s = story(), m = s.modalita;
   if (g.phase === 'ruoli') return viewRoles(g, s);
   if (g.phase === 'prologo') return viewPrologue(g, s);
-  if (g.phase === 'accusa') return viewAccuse(g, s);
-  if (g.phase === 'esito') return viewResult(g, s);
+  if (g.phase === 'accusa') return g.long ? igViewAccuse(g, s) : viewAccuse(g, s);
+  if (g.phase === 'esito') return g.long ? igViewResult(g, s) : viewResult(g, s);
+  if (g.long) return igViewGame(g, s);
   const tabs = {
     1: [['prove', 'Prove'], ['pers', 'Personaggi'], ['note', 'Taccuino']],
     2: [['indizi', 'Indizi'], ['pers', 'Sospettati'], ['note', 'Taccuino']],
@@ -245,7 +262,7 @@ function viewRoles(g, s) {
         <button class="btn red" data-act="reveal">Sono ${esc(p.name)}, mostra</button>
       </div>`;
     return `${topBar('#/', `Ruoli segreti · ${g.pass + 1} di ${g.players.length}`)}
-      <div class="pass">${secretCard(g, s, p, g.pass)}
+      <div class="pass">${isLong(s) ? igSecretCard(g, s, p, g.pass) : secretCard(g, s, p, g.pass)}
         <p class="small">Memorizza, poi nascondi e passa il telefono.</p>
         <button class="btn" data-act="nextPass">Nascondi e passa</button>
       </div>`;
@@ -306,10 +323,10 @@ function viewPrologue(g, s) {
   <div class="sheet stack">
     <span class="kicker muted">${esc(s.luogo)} · ${esc(s.epoca)}</span>
     <h1 style="font-size:clamp(28px,6vw,40px)">${esc(s.titolo)}</h1>
-    <p style="font-size:17px;line-height:1.65">${esc(s.prologo)}</p>
+    ${s.prologo.split('\n\n').map((t) => `<p style="font-size:17px;line-height:1.65">${esc(t)}</p>`).join('')}
     <p class="small">Vittima: ${esc(s.vittima.nome)} — ${esc(s.vittima.chi)}</p>
   </div>
-  <p class="small mt">Leggetelo ad alta voce. Il tempo parte quando aprite il fascicolo: ${MODES[s.modalita].durata} minuti circa.</p>
+  <p class="small mt">${isLong(s) ? `Leggetelo ad alta voce. L'indagine comincia alle ${s.orologio.inizio} e finisce alle ${s.orologio.fine}: ogni azione fa avanzare l'orologio.` : `Leggetelo ad alta voce. Il tempo parte quando aprite il fascicolo: ${MODES[s.modalita].durata} minuti circa.`}</p>
   ${bar(`<button class="btn red" data-act="begin">${g.start ? 'Torna all’indagine' : 'Apri il fascicolo'}</button>`)}`;
 }
 
@@ -598,7 +615,7 @@ function tick() {
 
 // ---------- azioni ----------
 const A = {
-  random() { const pool = S.stories.filter((x) => S.done[x.id] == null); const list = pool.length ? pool : S.stories; go('#/caso/' + list[Math.floor(Math.random() * list.length)].id); },
+  random() { const lp = S.long.filter((x) => S.done[x.id] == null); const pool = lp.length ? lp : S.stories.filter((x) => S.done[x.id] == null); const list = pool.length ? pool : S.stories; go('#/caso/' + list[Math.floor(Math.random() * list.length)].id); },
   count(d) { S.setup.n = +d.n; render(); },
   start(d) {
     if (S.game && S.game.phase !== 'esito' && S.game.id !== d.id) {
