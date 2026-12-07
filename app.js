@@ -120,9 +120,10 @@ function viewHome() {
   <h1>SolveIt</h1>
   <p class="lead mt" style="margin-top:10px">Sette modi di indagare. ${S.long.length} indagini complete, da un'ora e mezza, con luoghi da perquisire e persone da mettere alle strette. E ${S.stories.length} casi brevi per una sera veloce.</p>
   ${resume}
-  ${longs ? `<div class="row mt2" style="margin-bottom:10px"><span class="kicker">Le indagini complete</span></div><div class="stack tight">${longs}</div>` : ''}
+
   <div class="row mt2" style="margin-bottom:10px"><span class="kicker">Sette modi di indagare</span><span class="spacer"></span>${solved ? `<span class="small">${solved} casi chiusi</span>` : ''}</div>
   <div class="modes">${modes}</div>
+  ${longs ? `<div class="row mt2" style="margin-bottom:10px"><span class="kicker">Le indagini complete</span></div><div class="stack tight">${longs}</div>` : ''}
   ${bar(`<button class="btn" data-act="random">${ICON.dice} Caso a sorpresa</button>`)}`;
 }
 function caseCard(s, showMode) {
