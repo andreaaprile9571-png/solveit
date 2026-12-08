@@ -4,19 +4,19 @@
 // ---------- costanti ----------
 const MODES = {
   1: { nome: 'Il colpevole è tra noi', breve: 'Ognuno è un sospettato. Uno di voi è l’assassino e lo sa.', min: 1, durata: 60,
-       come: ['Con 3 o più giocatori ognuno riceve in segreto un personaggio, con alibi, segreto e obiettivo. L’assassino è sempre uno di voi.', 'Con 1 o 2 giocatori siete solo investigatori: i sei sospettati li muove il gioco.', 'Tre round di prove, tre prove per round. Discutete, mentite se serve, poi accusate.'] },
+       come: ['Con 3 o più giocatori ognuno riceve in segreto un personaggio: che cosa sa, il suo segreto, il suo obiettivo. Il colpevole è sempre uno di voi.', 'Con 1 o 2 giocatori siete solo investigatori e i sospettati li muove il gioco.', 'Perquisite i luoghi, interrogate, mettete gli altri davanti alle prove. Chi interpreta un personaggio può rispondere a voce, e mentire.'] },
   2: { nome: 'La squadra investigativa', breve: 'Ognuno ha una specialità: medico legale, scientifica, archivio, informatori. Il tempo non basta per tutto.', min: 1, durata: 60,
-       come: ['Ognuno ha una o più specialità: detective, medico legale, scientifica, archivista, profiler, informatore.', 'Ogni indizio costa da 1 a 3 ore. Ne avete 14: non potete aprirli tutti.', 'Scegliete bene cosa indagare, poi accusate colpevole, movente e metodo.'] },
+       come: ['Ognuno ha una o più specialità: detective, medico legale, scientifica, archivista, profiler, informatore. Certi esami può farli solo lo specialista giusto.', 'Avete una giornata d’indagine: ogni esame costa mezz’ora, ogni domanda un quarto d’ora. Non c’è tempo per tutto.', 'Alla fine rispondete insieme a sei domande: chi, come, perché e le prove che lo dimostrano.'] },
   3: { nome: 'Rashomon', breve: 'Sei testimoni, sei versioni. Qualcuno mente.', min: 1, durata: 55,
-       come: ['Ognuno presta la voce a uno o più testimoni e legge la sua versione degli orari.', 'Le prove arrivano una alla volta. Avete 4 domande gratuite, le altre costano punti.', 'Trovate il colpevole e, per un bonus, chi ha mentito.'] },
+       come: ['Ognuno presta la voce a uno o più testimoni e legge la sua versione del giorno, ora per ora.', 'Le versioni non coincidono: qualcuno mente per proteggersi, qualcuno per proteggere altri, uno per coprire il delitto.', 'Confrontate gli orari con le prove e trovate chi mente, e perché.'] },
   4: { nome: 'Il traditore', breve: 'Come la squadra, ma uno di voi lavora per l’assassino.', min: 4, durata: 60,
-       come: ['Si gioca in 4–6. Ognuno ha le sue specialità; uno riceve in segreto la verità e il compito di depistare.', 'Il traditore deve far accusare un innocente preciso, con tre argomenti pronti.', 'Alla fine accusate il colpevole e provate a smascherare il traditore.'] },
+       come: ['Si gioca in 4–6. Ognuno ha le sue specialità; uno riceve in segreto la verità e il compito di far accusare un innocente preciso.', 'Il traditore indaga con voi e ha tre argomenti pronti. Fidatevi delle prove, non delle persone.', 'Alla fine accusate il colpevole e, per un bonus, smascherate il traditore.'] },
   5: { nome: 'L’assassino colpisce ancora', breve: 'Il tempo passa, e mentre indagate l’assassino colpisce di nuovo.', min: 1, durata: 50,
-       come: ['Il caso si apre un atto alla volta, circa 12 minuti l’uno. Ogni atto ha tre indizi, uno per specialità.', 'Prima del terzo atto l’assassino colpisce di nuovo.', 'Potete accusare in qualsiasi momento: prima lo fate, più punti prendete, se avete ragione.'] },
+       come: ['L’indagine si svolge in una giornata e l’orologio corre a ogni azione.', 'A certe ore succedono cose: un secondo delitto, un testimone che sparisce, una notizia che arriva. Chi non parla in tempo può non parlare più.', 'Luoghi e persone si aprono e si chiudono con il passare delle ore.'] },
   6: { nome: 'Il caso irrisolto', breve: 'Un fascicolo d’epoca, documenti sigillati, cifrari ed enigmi da risolvere.', min: 1, durata: 60,
-       come: ['Leggete i documenti d’archivio. Tre sono sigillati.', 'Ogni enigma risolto (cifrari, date, calligrafie, mappe) apre un documento.', 'Quando avete letto abbastanza, riaprite il caso: chi fu, perché e come.'] },
+       come: ['Un caso di molti anni fa, riaperto con le carte d’archivio e chi ricorda ancora.', 'Alcuni documenti si leggono solo risolvendo un enigma: cifrari, date, calligrafie, mappe.', 'Quando avete abbastanza prove, riscrivete la storia: chi fu, perché e come.'] },
   7: { nome: 'Il processo', breve: 'Accusa contro difesa. L’imputato è davvero colpevole?', min: 1, durata: 65,
-       come: ['Il tavolo si divide in accusa e difesa. Ognuno ha le sue prove.', 'Quattro testimoni, due domande ciascuno: decidete quali fare.', 'Il verdetto: colpevole o innocente? E se innocente, chi è stato?'] }
+       come: ['Il tavolo si divide in accusa e difesa, ma il verdetto è uno solo.', 'Fascicoli, perizie, sopralluoghi, testimoni da interrogare: le domande migliori si aprono con le prove giuste.', 'Colpevole o innocente? E se innocente, chi è stato davvero?'] }
 };
 const ROLES = {
   2: ['detective', 'medico', 'scientifica', 'archivista', 'profiler', 'informatore'],
@@ -57,9 +57,8 @@ const save = () => store(KEY_GAME, S.game);
 const story = () => S.game && S.byId[S.game.id];
 
 // ---------- avvio ----------
-Promise.all([fetch('data/storie.json').then((r) => r.json()), fetch('data/indagini.json').then((r) => r.json()).catch(() => [])]).then(([list, long]) => {
-  S.stories = list; S.long = long;
-  for (const s of list) S.byId[s.id] = s;
+fetch('data/indagini.json').then((r) => r.json()).then((long) => {
+  S.stories = []; S.long = long;
   for (const s of long) { igPrepare(s); S.byId[s.id] = s; }
   if (S.game && !S.byId[S.game.id]) S.game = null;
   render();
@@ -104,21 +103,20 @@ function viewHome() {
     </a>` : '';
   const solved = Object.keys(S.done).length;
   const modes = Object.entries(MODES).map(([n, m]) => {
-    const tot = S.stories.filter((x) => x.modalita === +n).length;
     const lg = S.long.filter((x) => x.modalita === +n).length;
-    const ok = [...S.stories, ...S.long].filter((x) => x.modalita === +n && S.done[x.id] != null).length;
+    const ok = S.long.filter((x) => x.modalita === +n && S.done[x.id] != null).length;
     return `<a class="mode" href="#/modalita/${n}">
       <span class="n">MODALITÀ ${n}</span>
       <span class="t">${esc(m.nome)}</span>
       <span class="d">${esc(m.breve)}</span>
-      <span class="meta">${m.min > 1 ? m.min + '–6' : '1–6'} GIOCATORI · ${lg ? `${lg} INDAGINI · ` : ''}${tot} CASI BREVI${ok ? ` · ${ok} RISOLTI` : ''}</span>
+      <span class="meta">${m.min > 1 ? m.min + '–6' : '1–6'} GIOCATORI · ${lg} INDAGINI${ok ? ` · ${ok} RISOLTE` : ''}</span>
     </a>`;
   }).join('');
   const longs = S.long.map((x) => caseCard(x, true)).join('');
   return `
   <div class="row" style="justify-content:space-between;margin-bottom:14px"><span class="kicker">Archivio casi · vol. II</span><span class="stamp">RISERVATO</span></div>
   <h1>SolveIt</h1>
-  <p class="lead mt" style="margin-top:10px">Sette modi di indagare. ${S.long.length} indagini complete, da un'ora e mezza, con luoghi da perquisire e persone da mettere alle strette. E ${S.stories.length} casi brevi per una sera veloce.</p>
+  <p class="lead mt" style="margin-top:10px">Sette modi di indagare, ${S.long.length} indagini. Ognuna dura un'ora e mezza: luoghi da perquisire, persone da mettere alle strette, una giornata che non basta mai.</p>
   ${resume}
 
   <div class="row mt2" style="margin-bottom:10px"><span class="kicker">Sette modi di indagare</span><span class="spacer"></span>${solved ? `<span class="small">${solved} casi chiusi</span>` : ''}</div>
@@ -149,16 +147,13 @@ function progressLabel(g, s) {
 // ---------- elenco casi di una modalità ----------
 function viewMode(n) {
   const m = MODES[n];
-  const list = S.stories.filter((x) => x.modalita === n).sort((a, b) => a.difficolta - b.difficolta || a.id.localeCompare(b.id));
-  const longs = S.long.filter((x) => x.modalita === n);
+  const longs = S.long.filter((x) => x.modalita === n).sort((a, b) => a.difficolta - b.difficolta || a.id.localeCompare(b.id));
   return `${topBar('#/', `Modalità ${n} di 7`)}
   <h1>${esc(m.nome)}</h1>
   <p class="lead" style="margin-top:10px">${esc(m.breve)}</p>
   <div class="dashed stack tight mt"><span class="kicker">Come si gioca</span>${m.come.map((c) => `<p style="font-size:14.5px">— ${esc(c)}</p>`).join('')}</div>
-  ${longs.length ? `<div class="row mt2" style="margin-bottom:10px"><span class="kicker">Indagini complete · circa 90 minuti</span></div>
-  <div class="stack tight">${longs.map((s) => caseCard(s)).join('')}</div>` : ''}
-  <div class="row mt2" style="margin-bottom:10px"><span class="kicker">Casi brevi · ${list.length} fascicoli</span></div>
-  <div class="stack tight">${list.map((s) => caseCard(s)).join('')}</div>`;
+  <div class="row mt2" style="margin-bottom:10px"><span class="kicker">${longs.length} indagini · circa 90 minuti l'una</span></div>
+  <div class="stack tight">${longs.map((s) => caseCard(s)).join('')}</div>`;
 }
 
 // ---------- scheda del caso + preparazione ----------
@@ -208,8 +203,8 @@ function startGame(id) {
   if (m === 7) players.forEach((p, i) => p.ruoli.push(n === 1 ? 'entrambe' : (order.indexOf(i) % 2 === 0 ? 'accusa' : 'difesa')));
   if (m === 1 && n >= 3) {
     const culprit = s.soluzione.colpevole;
-    const others = shuffle(s.personaggi.map((p) => p.id).filter((x) => x !== culprit)).slice(0, n - 1);
-    shuffle([culprit, ...others]).forEach((pid, i) => { players[i].pg = pid; });
+    const others = shuffle(s.personaggi.filter((p) => p.carta || !isLong(s)).map((p) => p.id).filter((x) => x !== culprit)).slice(0, n - 1);
+    const seats = shuffle(players.map((_, i) => i)); shuffle([culprit, ...others]).forEach((pid, i) => { players[seats[i]].pg = pid; });
   }
   if (m === 4) g.traitor = Math.floor(Math.random() * n);
   if (isLong(s)) igInit(g, s);
@@ -616,7 +611,7 @@ function tick() {
 
 // ---------- azioni ----------
 const A = {
-  random() { const lp = S.long.filter((x) => S.done[x.id] == null); const pool = lp.length ? lp : S.stories.filter((x) => S.done[x.id] == null); const list = pool.length ? pool : S.stories; go('#/caso/' + list[Math.floor(Math.random() * list.length)].id); },
+  random() { const lp = S.long.filter((x) => S.done[x.id] == null); const list = lp.length ? lp : S.long; go('#/caso/' + list[Math.floor(Math.random() * list.length)].id); },
   count(d) { S.setup.n = +d.n; render(); },
   start(d) {
     if (S.game && S.game.phase !== 'esito' && S.game.id !== d.id) {

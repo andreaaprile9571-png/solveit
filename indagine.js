@@ -179,6 +179,13 @@ function igEnigmi(g, s) {
 
 // ---------- ruoli segreti (modalità 1 e 4) ----------
 function igSecretCard(g, s, p, idx) {
+  if (s.modalita === 1 && !p.pg) {
+    return `<div class="sheet stack">
+      <span class="stamp green r" style="position:absolute;top:14px;right:14px">INVESTIGATORE</span>
+      <span class="kicker muted">Il tuo ruolo</span><h2>Investigatore</h2>
+      <p>Non interpreti nessun personaggio: sei l'unico al tavolo che non ha niente da nascondere. Gli altri hanno tutti un segreto, e uno di loro ha ucciso. Fai le domande giuste e non fidarti di nessuno.</p>
+    </div>`;
+  }
   if (s.modalita === 1) {
     const c = s.persone.find((x) => x.id === p.pg);
     const killer = c.id === s.soluzione.colpevole;
