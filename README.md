@@ -3,7 +3,7 @@
 Misteri da risolvere al tavolo, da 1 a 6 giocatori, circa un'ora a partita. Il gioco gira su un solo telefono o tablet, che passa di mano in mano.
 
 - 7 modalità di gioco.
-- **14 indagini complete** (2 per modalità, `data/indagini.json`): una giornata d'indagine con l'orologio che avanza, luoghi da perquisire, persone da interrogare, prove che aprono nuove domande e confronti, enigmi d'archivio, e 6-7 domande finali (chi, come, perché, l'alibi, le bugie degli altri). Circa 90 minuti.
+- **70 indagini complete** (10 per modalità, `data/indagini.json`): una giornata d'indagine con l'orologio che avanza, luoghi da perquisire, persone da interrogare, prove che aprono nuove domande e confronti, enigmi d'archivio, e 6-7 domande finali (chi, come, perché, l'alibi, le bugie degli altri). Circa 90 minuti.
 - Non serve un server né un build: sono file statici in HTML, CSS e JavaScript.
 - Funziona su iPhone, iPad e computer. Una volta caricato si può anche giocare offline.
 - La partita in corso, il taccuino e i casi risolti restano salvati sul dispositivo.
@@ -36,7 +36,7 @@ Poi apri http://localhost:8000.
 | `style.css` | Lo stile Dossier: carta, macchina da scrivere, timbri |
 | `app.js` | Schermate comuni, ruoli, salvataggi |
 | `indagine.js` | Il motore delle indagini complete |
-| `data/indagini.json` | Le 14 indagini complete |
+| `data/indagini.json` | Le 70 indagini complete, 10 per modalità |
 | `sw.js` | La cache per giocare offline. Quando aggiorni i file, cambia `VERSION` |
 | `manifest.webmanifest`, `icon*` | Icona e dati per installarlo come app |
 
