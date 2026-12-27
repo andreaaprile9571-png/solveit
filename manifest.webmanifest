@@ -1,7 +1,7 @@
 {
   "name": "SolveIt",
   "short_name": "SolveIt",
-  "description": "Misteri da risolvere al tavolo, da 1 a 6 giocatori.",
+  "description": "Il quarto uomo: un gioco di accuse, alleanze e bugie per quattro giocatori allo stesso tavolo.",
   "lang": "it",
   "start_url": "./",
   "scope": "./",

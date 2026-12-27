@@ -1,61 +1,66 @@
-# SolveIt — prototipo
+# SolveIt · Il quarto uomo
 
-Misteri da risolvere al tavolo, da 1 a 6 giocatori, circa un'ora a partita. Il gioco gira su un solo telefono o tablet, che passa di mano in mano.
+Un gioco di accuse, alleanze e bugie per **quattro giocatori** allo stesso tavolo, con un solo telefono o tablet che passa di mano in mano. Circa 40 minuti.
 
-- 7 modalità di gioco.
-- **70 indagini complete** (10 per modalità, `data/indagini.json`): una giornata d'indagine con l'orologio che avanza, luoghi da perquisire, persone da interrogare, prove che aprono nuove domande e confronti, enigmi d'archivio, e 5-7 domande finali (chi, come, perché, l'alibi, le bugie degli altri). Circa 90 minuti.
-- Non serve un server né un build: sono file statici in HTML, CSS e JavaScript.
-- Funziona su iPhone, iPad e computer. Una volta caricato si può anche giocare offline.
-- La partita in corso, il taccuino e i casi risolti restano salvati sul dispositivo.
+Siete una banda di ladri e uno di voi è un infiltrato della polizia. Nessuno viene eliminato, e anche i ladri hanno i loro motivi per mentire.
 
-## Pubblicarlo su GitHub Pages
+- File statici in HTML, CSS e JavaScript: nessun server, nessun build.
+- Si installa da Safari (**Condividi → Aggiungi alla schermata Home**) e funziona offline dopo la prima apertura.
+- La partita si salva da sola sul dispositivo. Se la pagina si ricarica o il telefono si blocca, le schermate segrete si coprono.
 
-1. Crea un nuovo repository su GitHub, per esempio `solveit`.
-2. Carica tutto il contenuto di questa cartella nella radice del repository, compresi il file `.nojekyll` e la cartella `data/`. Da browser puoi usare **Add file → Upload files** e trascinare i file.
-3. Vai in **Settings → Pages**. Alla voce **Build and deployment** scegli *Deploy from a branch*, poi il branch `main` e la cartella `/ (root)`. Salva.
-4. Dopo un minuto il gioco è online su `https://<tuo-utente>.github.io/solveit/`.
+## Le regole
 
-Per averlo come app su iPhone o iPad: apri l'indirizzo in Safari, tocca **Condividi → Aggiungi alla schermata Home**.
+Tre ladri, un infiltrato, quattro round.
 
-## Provarlo sul computer
+1. **Il colpo.** Chi comanda, a turno, sceglie con chi andare. In segreto i due lasciano il bottino intero o ne toccano una parte: il ladro intasca una mazzetta, l'infiltrato sabota. Il tavolo vede solo quante parti mancano.
+2. **La soffiata.** Ognuno sceglie su chi informarsi e legge qualcosa che vede solo lui. L'infiltrato può falsificare la soffiata di un altro: ha una falsificazione, più una per ogni sabotaggio. Ai ladri il telefono chiede invece di chi sospettano: serve al finale, e a dare a tutti lo stesso numero di tocchi.
+3. **Il faccia a faccia.** Se manca qualcosa si affrontano i due del colpo, altrimenti i due rimasti alla base. 45 secondi a testa. Se gli altri due credono alla stessa persona, l'altra parte con un voto contro.
+4. **Il dibattito.** Quattro minuti, prolungabili.
+5. **Il voto segreto.** Chi ha più voti va in fermo: salta il colpo successivo, perde le mazzette e scopre una pagina del suo fascicolo. In parità, nessuno.
 
-Il gioco carica le storie con `fetch`, quindi va aperto da un piccolo server e non con un doppio clic sul file:
+Alla fine un'arringa di un minuto a testa e l'ultimo voto. Servono tre voti sull'infiltrato: se arrivano, vince il ladro con più mazzette (a pari merito, insieme); altrimenti vince l'infiltrato.
 
-```
-cd solveit
-python3 -m http.server 8000
-```
+### Le soffiate
 
-Poi apri http://localhost:8000.
+| Tipo | Che cosa dice | Quando |
+|---|---|---|
+| `voce` | L'infiltrato è uno fra due nomi | Una volta a testa, in un round a caso dal 2 al 4 |
+| `mani` | Se una persona ha toccato il bottino | Manca una sola parte e chi legge era alla base |
+| `voto` | Per chi ha votato una persona nell'ultimo voto segreto | Dal round 2 |
+| `pedina` | Su chi si è informata una persona | Negli altri casi |
+| `copertura` | Due nomi da raccontare, al posto della `voce` | Solo all'infiltrato |
+
+Una soffiata falsa non contraddice mai ciò che chi la legge sa già con certezza.
 
 ## Struttura
 
-| File | Cosa contiene |
+| File | Che cosa contiene |
 |---|---|
-| `index.html` | La pagina |
-| `style.css` | Lo stile Dossier: carta, macchina da scrivere, timbri |
-| `app.js` | Schermate comuni, ruoli, salvataggi |
-| `indagine.js` | Il motore delle indagini complete |
-| `data/indagini.json` | Le 70 indagini complete, 10 per modalità |
-| `sw.js` | La cache per giocare offline. Quando aggiorni i file, cambia `VERSION` |
-| `manifest.webmanifest`, `icon*` | Icona e dati per installarlo come app |
+| `index.html`, `gioco.js`, `banda.css` | Il gioco: schermate e stile |
+| `motore.js` | Le regole, senza grafica |
+| `style.css`, `fonts/` | Lo stile Dossier e i caratteri, con le loro licenze |
+| `sw.js` | La copia offline |
+| `tests/` | Le prove automatiche |
+| `archivio.html`, `app.js`, `indagine.js`, `data/indagini.json` | Le 70 indagini precedenti: conservate, non collegate dalla home e non più sviluppate |
 
-## Punteggio
+La partita è salvata in `localStorage` alla chiave `solveit.banda`: `nomi`, `infiltrato`, `turno`, `fase`, `mazzette`, `falsi` e un elemento per round in `round`. I giocatori sono indici da 0 a 3, nell'ordine in cui siedono.
 
-Su 100 punti:
+## Prove
 
-| Voce | Punti |
-|---|---|
-| Colpevole | 50 |
-| Movente | 20 |
-| Metodo | 20 |
-| Chiudere il caso entro il tempo previsto | 10 |
-| Ogni aiuto usato | −5 |
+Prima di ogni push (le ultime due richiedono Playwright):
 
-Alcune modalità hanno bonus o penalità in più:
+```
+node tests/motore.test.js
+node tests/partite.js
+node tests/archivio.js
+```
 
-- **Rashomon:** domande oltre le 4 gratuite −5 ciascuna; tutti i bugiardi scoperti +10.
-- **Il traditore:** traditore smascherato +10.
-- **L'assassino colpisce ancora:** se il colpevole è giusto, +5 per ogni atto in cui accusate in anticipo.
-- **Il caso irrisolto:** un suggerimento sull'enigma costa 5 punti; farsi mostrare la soluzione ne costa 10.
-- **Il processo:** il verdetto vale 50 punti se l'imputato è colpevole. Se è innocente, il verdetto ne vale 25 e trovare il vero colpevole gli altri 25.
+La prima gioca 20.000 partite a caso contro le regole. La seconda gioca partite complete toccando i pulsanti su iPhone e iPad, con ricariche a metà e prova offline. La terza controlla le 70 indagini archiviate.
+
+## Provarlo e pubblicarlo
+
+```
+python3 -m http.server 8000
+```
+
+Poi apri http://localhost:8000. GitHub Pages pubblica la cartella principale del branch `main`. **A ogni rilascio cambia `VERSION` in `sw.js`**, altrimenti i telefoni tengono la versione vecchia; se aggiungi un file al gioco, mettilo anche in `SHELL`.

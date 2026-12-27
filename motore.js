@@ -1,0 +1,127 @@
+/* Il quarto uomo — motore delle regole. Nessun accesso alla pagina: si prova anche da Node (tests/motore.test.js).
+   I giocatori sono indici 0-3, nell'ordine in cui siedono al tavolo. */
+'use strict';
+const Motore = (() => {
+  const ROUND = 4, VOTI_FINALI = 3;
+  const TUTTI = [0, 1, 2, 3];
+  const altri = (i) => TUTTI.filter((x) => x !== i);
+  const caso = (a, rnd) => a[Math.floor(rnd() * a.length)];
+  const mescola = (a, rnd) => { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
+
+  function nuova(nomi, rnd = Math.random) {
+    const primo = Math.floor(rnd() * 4);
+    const g = { v: 1, nomi, infiltrato: Math.floor(rnd() * 4), turno: 0, fase: 'ruoli', passo: 0,
+      coda: TUTTI.map((k) => (primo + k) % 4), fermo: null, mazzette: [0, 0, 0, 0], falsi: 1,
+      // il round in cui ciascuno riceve la voce sull'infiltrato: una sola a testa
+      voce: TUTTI.map(() => 2 + Math.floor(rnd() * 3)),
+      round: [], votiFinali: {}, esito: null, t: null };
+    return g;
+  }
+  const ora = (g) => g.round[g.round.length - 1];
+
+  function nuovoRound(g) {
+    g.turno++;
+    const capo = g.coda.find((i) => i !== g.fermo) ?? (g.fermo + 1) % 4;
+    g.coda = g.coda.filter((i) => i !== capo);
+    g.round.push({ capo, compagno: null, fermo: g.fermo, mosse: {}, pedina: {}, sospetti: {}, falsata: null, manca: 0, soffiate: {},
+      duello: null, domanda: 0, crede: {}, ombra: null, voti: {}, fermato: null, pagina: null });
+    g.fase = 'squadra'; g.passo = 0; g.t = null;
+  }
+  const candidati = (g) => altri(ora(g).capo).filter((i) => i !== ora(g).fermo);
+  function scegli(g, i) { if (!candidati(g).includes(i)) throw Error('compagno non valido'); ora(g).compagno = i; g.fase = 'colpo'; g.passo = 0; }
+  const inColpo = (r, i) => i === r.capo || i === r.compagno;
+
+  // mossa: 'onesto' o 'tocca' (il ladro intasca, l'infiltrato sabota); solo per chi va al colpo
+  function mossa(g, i, { mossa: m, pedina, falsa, sospetto = null }, rnd = Math.random) {
+    const r = ora(g);
+    if (i !== g.passo) throw Error('non è il suo turno');
+    if (inColpo(r, i) && m !== 'onesto' && m !== 'tocca') throw Error('mossa mancante');
+    if (pedina === i || !TUTTI.includes(pedina)) throw Error('pedinato non valido');
+    if (inColpo(r, i)) r.mosse[i] = m;
+    r.pedina[i] = pedina;
+    if (i !== g.infiltrato && sospetto !== i) r.sospetti[i] = sospetto;
+    if (i === g.infiltrato && falsa != null && falsa !== i && g.falsi > 0) { r.falsata = falsa; g.falsi--; }
+    if (++g.passo === 4) chiudiColpo(g, rnd);
+  }
+  function chiudiColpo(g, rnd) {
+    const r = ora(g);
+    for (const i of [r.capo, r.compagno]) if (r.mosse[i] === 'tocca') { r.manca++; if (i === g.infiltrato) g.falsi++; else g.mazzette[i]++; }
+    for (const i of TUTTI) r.soffiate[i] = soffiata(g, i, rnd);
+    r.duello = r.manca ? [r.capo, r.compagno] : TUTTI.filter((i) => !inColpo(r, i));
+    if (rnd() < 0.5) r.duello.reverse();
+    r.domanda = Math.floor(rnd() * 3);
+    g.fase = 'esitoColpo'; g.passo = 0;
+  }
+
+  /* Una soffiata falsa non deve mai essere smentita da ciò che chi la legge sa già (il numero di parti mancanti,
+     il proprio voto, il conteggio dei voti): altrimenti la falsificazione si scoprirebbe da sola. */
+  function soffiata(g, chi, rnd) {
+    const r = ora(g), falsa = r.falsata === chi, x = r.pedina[chi];
+    if (g.voce[chi] === g.turno) {
+      const innocenti = altri(chi).filter((i) => i !== g.infiltrato);
+      // all'infiltrato la voce arriva come copertura: due nomi da poter raccontare
+      if (chi === g.infiltrato) return { tipo: 'copertura', coppia: mescola(innocenti, rnd).slice(0, 2).sort(), falsa: false };
+      const coppia = falsa ? innocenti : [g.infiltrato, caso(innocenti, rnd)];
+      return { tipo: 'voce', su: x, coppia: coppia.slice().sort(), falsa };
+    }
+    if (r.manca === 1 && inColpo(r, x) && !inColpo(r, chi)) {
+      const sporche = r.mosse[x] === 'tocca';
+      return { tipo: 'mani', su: x, sporche: falsa ? !sporche : sporche, falsa };
+    }
+    const prec = g.round[g.round.length - 2];
+    if (prec && rnd() < 0.6) {
+      const vero = prec.voti[x];
+      if (!falsa) return { tipo: 'voto', su: x, nome: vero, falsa };
+      const conta = TUTTI.map((k) => altri(chi).filter((i) => prec.voti[i] === k).length);
+      const finti = altri(x).filter((k) => k !== vero && conta[k] > 0);
+      if (finti.length) return { tipo: 'voto', su: x, nome: caso(finti, rnd), falsa };
+    }
+    const vero = r.pedina[x];
+    return { tipo: 'pedina', su: x, nome: falsa ? caso(altri(x).filter((k) => k !== vero), rnd) : vero, falsa };
+  }
+
+  const giudici = (r) => TUTTI.filter((i) => !r.duello.includes(i));
+  function credi(g, giudice, a) { const r = ora(g); if (!giudici(r).includes(giudice) || !r.duello.includes(a)) throw Error('giudizio non valido'); r.crede[giudice] = a; }
+  function chiudiDuello(g) {
+    const r = ora(g), v = giudici(r).map((j) => r.crede[j]);
+    if (v.some((x) => x == null)) throw Error('manca un giudizio');
+    r.ombra = v[0] === v[1] ? r.duello.find((i) => i !== v[0]) : null;
+    g.fase = 'dibattito'; g.t = null;
+  }
+
+  function vota(g, i, su, rnd = Math.random) {
+    if (i !== g.passo || su === i || !TUTTI.includes(su)) throw Error('voto non valido');
+    const r = ora(g);
+    r.voti[i] = su;
+    if (++g.passo < 4) return;
+    const c = conteggio(r), max = Math.max(...c), primi = TUTTI.filter((k) => c[k] === max);
+    r.fermato = primi.length === 1 ? primi[0] : null;
+    g.fermo = r.fermato;
+    if (r.fermato != null) {
+      r.pagina = pagina(g, r.fermato, rnd);
+      g.mazzette[r.fermato] = 0;
+    }
+    g.fase = 'esitoVoto'; g.passo = 0;
+  }
+  const conteggio = (r) => TUTTI.map((k) => TUTTI.filter((i) => r.voti[i] === k).length + (r.ombra === k ? 1 : 0));
+  function pagina(g, i, rnd) {
+    const viste = g.round.filter((r) => r.fermato === i && r.pagina && r.pagina.tipo === 'colpo').map((r) => r.pagina.round);
+    const colpi = g.round.map((r, k) => k).filter((k) => i in g.round[k].mosse && !viste.includes(k));
+    if (colpi.length) { const k = caso(colpi, rnd); return { tipo: 'colpo', round: k, sporche: g.round[k].mosse[i] === 'tocca' }; }
+    return { tipo: 'pedina', round: g.round.length - 1, nome: ora(g).pedina[i] };
+  }
+  function dopoVoto(g) { if (g.turno < ROUND) nuovoRound(g); else { g.fase = 'arringhe'; g.passo = 0; g.t = null; } }
+
+  function votaFinale(g, i, su) {
+    if (i !== g.passo || su === i || !TUTTI.includes(su)) throw Error('voto non valido');
+    g.votiFinali[i] = su;
+    if (++g.passo < 4) return;
+    const contro = TUTTI.filter((k) => g.votiFinali[k] === g.infiltrato).length;
+    const preso = contro >= VOTI_FINALI, ladri = altri(g.infiltrato);
+    const max = Math.max(...ladri.map((k) => g.mazzette[k]));
+    g.esito = { preso, contro, vincitori: preso ? ladri.filter((k) => g.mazzette[k] === max) : [g.infiltrato] };
+    g.fase = 'esito'; g.passo = 0;
+  }
+  return { ROUND, VOTI_FINALI, TUTTI, altri, nuova, ora, nuovoRound, candidati, scegli, inColpo, mossa, giudici, credi, chiudiDuello, vota, conteggio, dopoVoto, votaFinale };
+})();
+if (typeof module !== 'undefined') module.exports = Motore;
