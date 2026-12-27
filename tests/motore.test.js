@@ -55,4 +55,12 @@ for (let n = 0; n < N; n++) {
 }
 for (const k of ['voce', 'voce-falsa', 'mani', 'mani-falsa', 'voto', 'voto-falsa', 'pedina', 'pedina-falsa', 'copertura']) assert(visto[k], 'mai visto: ' + k);
 assert(presi > 0 && presi < N);
+// sorteggio: equo alla prima partita, raramente ripetuto, mai tre volte di fila, legato al nome e non al posto
+const conta = (passati, nomi = ['A', 'B', 'C', 'D']) => { const c = [0, 0, 0, 0]; for (let i = 0; i < 40000; i++) c[M.nuova(nomi, rnd, passati).infiltrato]++; return c.map((x) => x / 40000); };
+const vicino = (c, atteso) => c.forEach((x, i) => assert(Math.abs(x - atteso[i]) < .015, `sorteggio ${c} invece di ${atteso}`));
+vicino(conta([]), [.25, .25, .25, .25]);
+vicino(conta(['c']), [.3, .3, .1, .3]);
+vicino(conta(['C'], ['C', 'A', 'B', 'D']), [.1, .3, .3, .3]);
+vicino(conta(['C', 'C']), [1 / 3, 1 / 3, 0, 1 / 3]);
+assert.equal(require('fs').readFileSync(__dirname + '/../sw.js', 'utf8').match(/solveit-v(\d+)/)[1], require('fs').readFileSync(__dirname + '/../gioco.js', 'utf8').match(/VERSIONE = (\d+)/)[1], 'versione diversa tra sw.js e gioco.js');
 console.log(`motore: ${N} partite a caso, nessuna contraddizione`);

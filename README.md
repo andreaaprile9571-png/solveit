@@ -10,7 +10,7 @@ Siete una banda di ladri e uno di voi è un infiltrato della polizia. Nessuno vi
 
 ## Le regole
 
-Tre ladri, un infiltrato, quattro round.
+Tre ladri, un infiltrato, quattro round. L'infiltrato si sorteggia a ogni partita: chi lo è appena stato ha 1 probabilità su 10, gli altri 3 su 10, e nessuno lo è tre volte di fila.
 
 1. **Il colpo.** Chi comanda, a turno, sceglie con chi andare. In segreto ognuno dei due è onesto o ruba (per l'infiltrato, rubare è sabotare). Il tavolo sa solo se manca qualcosa, mai chi o quanti.
 2. **La soffiata.** Ognuno sceglie su chi informarsi e legge qualcosa che vede solo lui. L'infiltrato può falsificare la soffiata di un altro: ha una falsificazione, più una per ogni sabotaggio. Ai ladri il telefono chiede invece di chi sospettano: serve al finale, e a dare a tutti lo stesso numero di tocchi.
@@ -59,15 +59,16 @@ La partita è salvata in `localStorage` alla chiave `solveit.banda`: `nomi`, `in
 
 ## Prove
 
-Prima di ogni push (le ultime due richiedono Playwright):
+Prima di ogni push (tutte tranne la prima richiedono Playwright):
 
 ```
 node tests/motore.test.js
 node tests/partite.js
 node tests/archivio.js
+node tests/aggiornamento.js
 ```
 
-La prima gioca 20.000 partite a caso contro le regole. La seconda gioca partite complete toccando i pulsanti su iPhone e iPad, con ricariche a metà e prova offline. La terza controlla le 70 indagini archiviate.
+La prima gioca 20.000 partite a caso contro le regole. La seconda gioca partite complete toccando i pulsanti su iPhone e iPad, con ricariche a metà e prova offline. La terza controlla le 70 indagini archiviate. La quarta controlla che un telefono con la versione vecchia si aggiorni da solo.
 
 ## Provarlo e pubblicarlo
 
@@ -75,4 +76,4 @@ La prima gioca 20.000 partite a caso contro le regole. La seconda gioca partite 
 python3 -m http.server 8000
 ```
 
-Poi apri http://localhost:8000. GitHub Pages pubblica la cartella principale del branch `main`. **A ogni rilascio cambia `VERSION` in `sw.js`**, altrimenti i telefoni tengono la versione vecchia; se aggiungi un file al gioco, mettilo anche in `SHELL`.
+Poi apri http://localhost:8000. GitHub Pages pubblica la cartella principale del branch `main`. **A ogni rilascio aumenta il numero in `VERSION` (`sw.js`) e in `VERSIONE` (`gioco.js`)**: i telefoni scaricano i file nuovi e l'app si ricarica da sola. La home mostra la versione installata; se aggiungi un file al gioco, mettilo anche in `SHELL`.

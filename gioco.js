@@ -1,7 +1,8 @@
 /* Il quarto uomo — schermate. Le regole stanno in motore.js. */
 'use strict';
 const M = Motore;
-const KEY = 'solveit.banda', KEY_NOMI = 'solveit.nomi';
+const VERSIONE = 7; // uguale al numero in sw.js: si legge nella home per sapere che cosa ha il telefono
+const KEY = 'solveit.banda', KEY_INF = 'solveit.infiltrati', KEY_NOMI = 'solveit.nomi';
 const TEMPI = { duello: 45, dibattito: 240, arringa: 60 };
 const $app = document.getElementById('app'), $modal = document.getElementById('modal');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -37,7 +38,7 @@ function vHome() {
     <div class="row" style="justify-content:space-between"><span class="kicker">SolveIt</span><span class="stamp">RISERVATO</span></div>
     <h1>Il quarto uomo</h1>
     <p class="lead">Siete una banda di quattro. Uno di voi lavora per la polizia, e gli basta convincere una persona sola.</p>
-    <p class="small">4 giocatori · un solo telefono · circa 40 minuti</p>
+    <p class="small">4 giocatori · un solo telefono · circa 40 minuti · versione ${VERSIONE}</p>
     ${viva ? `<div class="sheet stack tight"><span class="kicker red">Partita in corso</span><h2>${G.nomi.map(esc).join(', ')}</h2><p class="small">${G.turno ? `Round ${G.turno} di ${M.ROUND}` : 'Consegna dei ruoli'}</p>${bottone('riprendi', 'Riprendi')}</div>` : ''}
     ${bottone('regole', 'Come si gioca', 'ghost')}
   </div>${barra(bottone('nuova', 'Nuova partita', viva ? '' : 'red'))}`;
@@ -237,6 +238,7 @@ function apri(h) { primaDelModale = document.activeElement; $modal.innerHTML = `
 function chiudi() { if ($modal.hidden) return; $modal.hidden = true; $modal.innerHTML = ''; if (primaDelModale?.isConnected) primaDelModale.focus(); }
 
 // ---------- azioni ----------
+const casuale = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
 const conto = (sec) => { G.t = { fine: Date.now() + sec * 1000 }; };
 function fase(f) { G.fase = f; G.passo = 0; G.t = null; }
 const A = {
@@ -254,7 +256,9 @@ const A = {
   inizia() {
     const n = nomi.map((x, i) => x.trim() || `Giocatore ${i + 1}`);
     if (new Set(n.map((x) => x.toLowerCase())).size < 4) { errore = 'Due nomi sono uguali: cambiatene uno.'; return; }
-    errore = ''; scrivi(KEY_NOMI, nomi); G = M.nuova(n); vista = 'partita';
+    errore = ''; scrivi(KEY_NOMI, nomi); 
+    const passati = leggi(KEY_INF, []);
+    G = M.nuova(n, casuale, passati); scrivi(KEY_INF, [n[G.infiltrato], ...passati].slice(0, 2)); vista = 'partita';
   },
   bozza(d) { bozza[d.campo] = d.v; render(false); document.querySelector(`[data-campo="${d.campo}"][data-v="${d.v}"]`)?.focus({ preventScroll: true }); return false; },
   scopri() { bozza = {}; scoperto = true; },
@@ -290,5 +294,10 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') chiudi(); 
 // Telefono bloccato o app cambiata mentre qualcuno legge: il segreto si copre da solo.
 document.addEventListener('visibilitychange', () => { if (document.hidden && scoperto) { copri(); render(); } });
 window.addEventListener('pagehide', () => { if (scoperto) { copri(); render(); } });
-if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  // Un'app sulla schermata Home può restare aperta per giorni: cerca aggiornamenti ogni volta che torna in primo piano.
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((r) => {
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); });
+  }).catch(() => {});
+}
 render();

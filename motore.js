@@ -8,9 +8,18 @@ const Motore = (() => {
   const caso = (a, rnd) => a[Math.floor(rnd() * a.length)];
   const mescola = (a, rnd) => { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 
-  function nuova(nomi, rnd = Math.random) {
+  /* Sorteggio dell'infiltrato. «passati» sono i nomi degli ultimi infiltrati, dal più recente.
+     Chi lo è appena stato ha 1 probabilità su 10 (gli altri 3 su 10) e mai tre volte di fila.
+     Non è zero apposta: altrimenti dalla seconda partita il tavolo saprebbe già che una persona è innocente. */
+  function sorteggia(nomi, passati, rnd) {
+    const n = nomi.map((x) => x.toLowerCase()), [a, b] = passati.map((x) => x.toLowerCase());
+    const pesi = n.map((x) => (x !== a ? 3 : a === b ? 0 : 1));
+    let t = rnd() * pesi.reduce((x, y) => x + y);
+    return pesi.findIndex((p) => (t -= p) < 0);
+  }
+  function nuova(nomi, rnd = Math.random, passati = []) {
     const primo = Math.floor(rnd() * 4);
-    const g = { v: 2, nomi, infiltrato: Math.floor(rnd() * 4), turno: 0, fase: 'ruoli', passo: 0,
+    const g = { v: 2, nomi, infiltrato: sorteggia(nomi, passati, rnd), turno: 0, fase: 'ruoli', passo: 0,
       coda: TUTTI.map((k) => (primo + k) % 4), fermo: null, mazzette: [0, 0, 0, 0], falsi: 1,
       // il round in cui ciascuno riceve la voce sull'infiltrato: una sola a testa
       voce: TUTTI.map(() => 2 + Math.floor(rnd() * 3)),
