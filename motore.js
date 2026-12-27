@@ -2,7 +2,7 @@
    I giocatori sono indici 0-3, nell'ordine in cui siedono al tavolo. */
 'use strict';
 const Motore = (() => {
-  const ROUND = 4, VOTI_FINALI = 3;
+  const ROUND = 4, VOTI_FINALI = 3, PARTENZA = 2;
   const TUTTI = [0, 1, 2, 3];
   const altri = (i) => TUTTI.filter((x) => x !== i);
   const caso = (a, rnd) => a[Math.floor(rnd() * a.length)];
@@ -10,11 +10,12 @@ const Motore = (() => {
 
   function nuova(nomi, rnd = Math.random) {
     const primo = Math.floor(rnd() * 4);
-    const g = { v: 1, nomi, infiltrato: Math.floor(rnd() * 4), turno: 0, fase: 'ruoli', passo: 0,
+    const g = { v: 2, nomi, infiltrato: Math.floor(rnd() * 4), turno: 0, fase: 'ruoli', passo: 0,
       coda: TUTTI.map((k) => (primo + k) % 4), fermo: null, mazzette: [0, 0, 0, 0], falsi: 1,
       // il round in cui ciascuno riceve la voce sull'infiltrato: una sola a testa
       voce: TUTTI.map(() => 2 + Math.floor(rnd() * 3)),
       round: [], votiFinali: {}, esito: null, t: null };
+    for (const i of altri(g.infiltrato)) g.mazzette[i] = PARTENZA;
     return g;
   }
   const ora = (g) => g.round[g.round.length - 1];
@@ -43,9 +44,20 @@ const Motore = (() => {
     if (i === g.infiltrato && falsa != null && falsa !== i && g.falsi > 0) { r.falsata = falsa; g.falsi--; }
     if (++g.passo === 4) chiudiColpo(g, rnd);
   }
+  /* Rubare è un azzardo, non una rendita: conviene solo se l'altro è onesto.
+     Nessuno dei due toccati: 1 mazzetta a testa. Tocca uno solo: 2 a lui, 0 all'altro. Toccano entrambi: chi ha toccato perde tutto.
+     r.manca (quante parti mancano) non va mai mostrato al tavolo: pubblico è solo se manca qualcosa. */
+  function paga(g, r) {
+    for (const i of [r.capo, r.compagno]) {
+      if (i === g.infiltrato) continue;
+      if (r.manca === 0) g.mazzette[i] += 1;
+      else if (r.mosse[i] === 'tocca') g.mazzette[i] = r.manca === 1 ? g.mazzette[i] + 2 : 0;
+    }
+  }
   function chiudiColpo(g, rnd) {
     const r = ora(g);
-    for (const i of [r.capo, r.compagno]) if (r.mosse[i] === 'tocca') { r.manca++; if (i === g.infiltrato) g.falsi++; else g.mazzette[i]++; }
+    for (const i of [r.capo, r.compagno]) if (r.mosse[i] === 'tocca') { r.manca++; if (i === g.infiltrato) g.falsi++; }
+    paga(g, r);
     for (const i of TUTTI) r.soffiate[i] = soffiata(g, i, rnd);
     r.duello = r.manca ? [r.capo, r.compagno] : TUTTI.filter((i) => !inColpo(r, i));
     if (rnd() < 0.5) r.duello.reverse();
@@ -53,7 +65,7 @@ const Motore = (() => {
     g.fase = 'esitoColpo'; g.passo = 0;
   }
 
-  /* Una soffiata falsa non deve mai essere smentita da ciò che chi la legge sa già (il numero di parti mancanti,
+  /* Una soffiata falsa non deve mai essere smentita da ciò che chi la legge sa già (se manca qualcosa,
      il proprio voto, il conteggio dei voti): altrimenti la falsificazione si scoprirebbe da sola. */
   function soffiata(g, chi, rnd) {
     const r = ora(g), falsa = r.falsata === chi, x = r.pedina[chi];
@@ -64,7 +76,7 @@ const Motore = (() => {
       const coppia = falsa ? innocenti : [g.infiltrato, caso(innocenti, rnd)];
       return { tipo: 'voce', su: x, coppia: coppia.slice().sort(), falsa };
     }
-    if (r.manca === 1 && inColpo(r, x) && !inColpo(r, chi)) {
+    if (r.manca && inColpo(r, x) && !inColpo(r, chi)) {
       const sporche = r.mosse[x] === 'tocca';
       return { tipo: 'mani', su: x, sporche: falsa ? !sporche : sporche, falsa };
     }

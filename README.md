@@ -12,7 +12,7 @@ Siete una banda di ladri e uno di voi è un infiltrato della polizia. Nessuno vi
 
 Tre ladri, un infiltrato, quattro round.
 
-1. **Il colpo.** Chi comanda, a turno, sceglie con chi andare. In segreto i due lasciano il bottino intero o ne toccano una parte: il ladro intasca una mazzetta, l'infiltrato sabota. Il tavolo vede solo quante parti mancano.
+1. **Il colpo.** Chi comanda, a turno, sceglie con chi andare. In segreto ognuno dei due è onesto o ruba (per l'infiltrato, rubare è sabotare). Il tavolo sa solo se manca qualcosa, mai chi o quanti.
 2. **La soffiata.** Ognuno sceglie su chi informarsi e legge qualcosa che vede solo lui. L'infiltrato può falsificare la soffiata di un altro: ha una falsificazione, più una per ogni sabotaggio. Ai ladri il telefono chiede invece di chi sospettano: serve al finale, e a dare a tutti lo stesso numero di tocchi.
 3. **Il faccia a faccia.** Se manca qualcosa si affrontano i due del colpo, altrimenti i due rimasti alla base. 45 secondi a testa. Se gli altri due credono alla stessa persona, l'altra parte con un voto contro.
 4. **Il dibattito.** Quattro minuti, prolungabili.
@@ -20,12 +20,24 @@ Tre ladri, un infiltrato, quattro round.
 
 Alla fine un'arringa di un minuto a testa e l'ultimo voto. Servono tre voti sull'infiltrato: se arrivano, vince il ladro con più mazzette (a pari merito, insieme); altrimenti vince l'infiltrato.
 
+### Le mazzette
+
+Ogni ladro parte con 2 mazzette; l'infiltrato non ne ha. A ogni colpo:
+
+| Che cosa succede | Mazzette |
+|---|---|
+| Nessuno dei due ruba | 1 a testa |
+| Ruba uno solo | 2 a lui, 0 all'altro |
+| Rubano tutti e due | Chi ha rubato perde tutto |
+
+Rubare conviene solo se ci si fida dell'onestà dell'altro. Chi è andato al colpo capisce in privato che cosa è successo; il resto del tavolo deve decidere a chi credere.
+
 ### Le soffiate
 
 | Tipo | Che cosa dice | Quando |
 |---|---|---|
 | `voce` | L'infiltrato è uno fra due nomi | Una volta a testa, in un round a caso dal 2 al 4 |
-| `mani` | Se una persona ha toccato il bottino | Manca una sola parte e chi legge era alla base |
+| `mani` | Se una persona ha rubato | Manca qualcosa e chi legge era alla base |
 | `voto` | Per chi ha votato una persona nell'ultimo voto segreto | Dal round 2 |
 | `pedina` | Su chi si è informata una persona | Negli altri casi |
 | `copertura` | Due nomi da raccontare, al posto della `voce` | Solo all'infiltrato |

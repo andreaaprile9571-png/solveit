@@ -11,20 +11,27 @@ let presi = 0;
 for (let n = 0; n < N; n++) {
   const g = M.nuova(['A', 'B', 'C', 'D'], rnd), I = g.infiltrato;
   M.nuovoRound(g);
+  assert.deepEqual(g.mazzette, M.TUTTI.map((i) => (i === I ? 0 : 2)));
   for (let t = 1; t <= M.ROUND; t++) {
     const r = M.ora(g);
     assert.equal(g.turno, t);
     assert.notEqual(r.capo, r.fermo);
     assert(!M.candidati(g).includes(r.fermo) && M.candidati(g).length >= 2);
     M.scegli(g, caso(M.candidati(g)));
+    const prima = g.mazzette.slice();
     for (const i of M.TUTTI) M.mossa(g, i, { mossa: M.inColpo(r, i) ? caso(['onesto', 'tocca']) : undefined, pedina: caso(M.altri(i)), falsa: i === I && rnd() < .6 ? caso(M.altri(i)) : null }, rnd);
     assert(g.falsi >= 0 && g.mazzette[I] === 0);
     assert.equal(r.manca, Object.values(r.mosse).filter((x) => x === 'tocca').length);
+    for (const i of M.altri(I)) {
+      const m = r.mosse[i], altro = i === r.capo ? r.compagno : r.capo, a = r.mosse[altro];
+      const atteso = !m ? prima[i] : m === 'onesto' ? prima[i] + (a === 'onesto' ? 1 : 0) : a === 'onesto' ? prima[i] + 2 : 0;
+      assert.equal(g.mazzette[i], atteso);
+    }
     for (const i of M.TUTTI) {
       const s = r.soffiate[i]; visto[s.tipo + (s.falsa ? '-falsa' : '')] = 1;
       assert.equal(s.falsa, r.falsata === i);
       if (s.tipo === 'voce') { assert.equal(s.coppia.includes(I), !s.falsa); assert(!s.coppia.includes(i)); assert.equal(new Set(s.coppia).size, 2); }
-      if (s.tipo === 'mani') { assert.equal(s.sporche === (r.mosse[s.su] === 'tocca'), !s.falsa); assert(r.manca === 1 && !M.inColpo(r, i)); }
+      if (s.tipo === 'mani') { assert.equal(s.sporche === (r.mosse[s.su] === 'tocca'), !s.falsa); assert(r.manca && !M.inColpo(r, i)); }
       if (s.tipo === 'voto') {
         const p = g.round[t - 2]; assert.equal(s.nome === p.voti[s.su], !s.falsa);
         assert(M.altri(i).some((k) => p.voti[k] === s.nome));

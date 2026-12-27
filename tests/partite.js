@@ -76,8 +76,15 @@ const NOMI = ['Massimiliano', 'Anna', '<b>Lu</b>', "D'Angelo"];
           await campo('terza', (i + 1) % 4);
         });
         assert.equal(domande.size, 1, 'l’infiltrato ha un numero di scelte diverso dai ladri');
-        await controlla('esito-colpo'); await act('soffiate');
-        await passa('soffiata');
+        await controlla('esito-colpo');
+        g = await stato(); const pubblico = await p.textContent('#app');
+        assert(pubblico.includes(g.round[t - 1].manca ? 'Manca qualcosa' : 'Il bottino è intero') && !/due parti|una parte/.test(pubblico));
+        await act('soffiate');
+        await passa('soffiata', async (i) => {
+          const x = g.round[t - 1], va = i === x.capo || i === x.compagno;
+          assert.equal((await p.textContent('#app')).includes('Che cosa sai del colpo'), va && x.manca > 0);
+          if (va && x.manca && i !== I) await controlla(`colpo-visto-${x.mosse[i]}-${x.manca}`);
+        });
         await controlla('duello'); await act('duelloAvanti'); await act('via'); await controlla('duello-tempo');
         await act('duelloAvanti'); await act('duelloAvanti');
         g = await stato(); const d = g.round[t - 1].duello;
