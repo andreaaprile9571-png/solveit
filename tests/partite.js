@@ -65,23 +65,22 @@ const NOMI = ['Massimiliano', 'Anna', '<b>Lu</b>', "D'Angelo"];
       await passa('ruolo');
       for (let t = 1; t <= 4; t++) {
         let g = await stato(); const I = g.infiltrato;
-        await tocca('#app [data-campo="compagno"]'); await controlla('squadra'); await act('squadra');
-        g = await stato(); const r = g.round[t - 1], domande = new Set();
+        const r = g.round[t - 1], domande = new Set();
         await passa('mossa', async (i) => {
           assert(await p.locator('#app [data-act="fatto"]').isDisabled(), 'si può proseguire senza scegliere');
-          if (i === r.capo || i === r.compagno) await campo('mossa', (i + t) % 2 ? 'tocca' : 'onesto');
+          if (i !== r.fermo) await campo('mossa', i < t - 1 ? 'tocca' : 'onesto');
           await campo('pedina', (i + t % 3 + 1) % 4);
           assert(await p.locator('#app [data-act="fatto"]').isDisabled());
-          domande.add((await p.locator('#app [data-campo]').count()) - (i === r.capo || i === r.compagno ? 2 : 0));
+          domande.add((await p.locator('#app [data-campo]').count()) - (i !== r.fermo ? 2 : 0));
           await campo('terza', (i + 1) % 4);
         });
         assert.equal(domande.size, 1, 'l’infiltrato ha un numero di scelte diverso dai ladri');
         await controlla('esito-colpo');
         g = await stato(); const pubblico = await p.textContent('#app');
-        assert(pubblico.includes(g.round[t - 1].manca ? 'Manca qualcosa' : 'Il bottino è intero') && !/due parti|una parte/.test(pubblico));
+        assert(pubblico.includes(g.round[t - 1].manca ? 'Manca qualcosa' : 'Il bottino è intero') && !/\b(uno solo|in due|in tre|due|quattro)\b/i.test(pubblico), pubblico);
         await act('soffiate');
         await passa('soffiata', async (i) => {
-          const x = g.round[t - 1], va = i === x.capo || i === x.compagno;
+          const x = g.round[t - 1], va = i !== x.fermo;
           assert.equal((await p.textContent('#app')).includes('Che cosa sai del colpo'), va && x.manca > 0);
           if (va && x.manca && i !== I) await controlla(`colpo-visto-${x.mosse[i]}-${x.manca}`);
         });

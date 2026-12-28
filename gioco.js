@@ -1,7 +1,7 @@
 /* Il quarto uomo — schermate. Le regole stanno in motore.js. */
 'use strict';
 const M = Motore;
-const VERSIONE = 7; // uguale al numero in sw.js: si legge nella home per sapere che cosa ha il telefono
+const VERSIONE = 8; // uguale al numero in sw.js: si legge nella home per sapere che cosa ha il telefono
 const KEY = 'solveit.banda', KEY_INF = 'solveit.infiltrati', KEY_NOMI = 'solveit.nomi';
 const TEMPI = { duello: 45, dibattito: 240, arringa: 60 };
 const $app = document.getElementById('app'), $modal = document.getElementById('modal');
@@ -10,7 +10,7 @@ const leggi = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d;
 const scrivi = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* memoria piena o disattivata */ } };
 
 let G = leggi(KEY, null);
-if (G && G.v !== 2) G = null;
+if (G && G.v !== 3) G = null;
 let vista = 'home', nomi = [0, 1, 2, 3].map((i) => leggi(KEY_NOMI, [])[i] || ''), errore = '';
 /* Solo in memoria, mai salvati: se la pagina si ricarica si torna sempre a «Passa il telefono a…». */
 let scoperto = false, bozza = {};
@@ -47,19 +47,20 @@ const REGOLE = `<h2>Come si gioca</h2>
   <p>Tre ladri e un infiltrato. I ladri devono scoprirlo, l'infiltrato deve farla franca. Nessuno viene eliminato.</p>
   <p class="kicker red">Ogni round</p>
   <ol>
-    <li><b>Il colpo.</b> Chi comanda sceglie con chi andare. In segreto, ognuno dei due è onesto oppure ruba. Il tavolo sa solo se manca qualcosa: non sa se ha rubato uno, l'altro o tutti e due.</li>
+    <li><b>Il colpo.</b> Ci andate tutti, tranne chi è in fermo. In segreto, ognuno è onesto oppure ruba. Il tavolo sa solo se manca qualcosa: non sa chi ha rubato, né in quanti.</li>
     <li><b>La soffiata.</b> Ognuno legge un'informazione che vede solo lui. Può dirla, tacerla o inventarne un'altra. L'infiltrato può falsificare le soffiate degli altri: ne ha una, più una per ogni sabotaggio.</li>
     <li><b>Il faccia a faccia.</b> Due di voi si affrontano, 45 secondi a testa. Gli altri due dicono a chi credono: se sono d'accordo, chi ha perso parte con un voto contro.</li>
     <li><b>Il dibattito.</b> Quattro minuti liberi per accusare, difendersi, allearsi.</li>
     <li><b>Il voto segreto.</b> Chi riceve più voti va in fermo: salta il colpo successivo, perde le mazzette e scopre una pagina del suo fascicolo. Continua a parlare e a votare. In parità, nessuno.</li>
   </ol>
   <p class="kicker red">Le mazzette di un colpo</p>
-  <p>Ogni ladro parte con due mazzette. L'infiltrato non ne ha: quando ruba, sta sabotando.</p>
+  <p>Ogni ladro parte con due mazzette. L'infiltrato non ne ha: quando ruba sta sabotando, e conta come uno che ruba.</p>
   <div class="voci">
-    <div><span>Nessuno dei due ruba</span><i>1 a testa</i></div>
-    <div><span>Ruba uno solo</span><i>2 a lui, 0 all’altro</i></div>
-    <div><span>Rubano tutti e due</span><i>perdono tutto</i></div></div>
-  <p>Per questo chi ruba rischia grosso, e chi è stato derubato ha un buon motivo per farsi sentire.</p>
+    <div><span>Nessuno ruba</span><i>1 a testa</i></div>
+    <div><span>Ruba uno solo</span><i>4 a lui</i></div>
+    <div><span>Rubano in due</span><i>2 a testa</i></div>
+    <div><span>Rubano in tre o più</span><i>niente</i></div></div>
+  <p>Quando qualcuno ruba, chi è onesto resta a mani vuote: ha un buon motivo per farsi sentire.</p>
   <p class="kicker red">Il finale</p>
   <p>Dopo quattro round, un'arringa a testa e l'ultimo voto. Servono <b>tre voti sull'infiltrato</b>: tutti e tre i ladri. Se lo prendete, vince il ladro con più mazzette. Altrimenti vince l'infiltrato, da solo.</p>
   <p class="small">Potete dire quello che volete di ciò che avete letto, ma non mostrate mai lo schermo.</p>`;
@@ -74,7 +75,7 @@ function vNomi() {
 // ---------- passaggio di mano ----------
 function passaggio(titolo, contenuto, pronto, testoFine = 'Fatto, nascondi') {
   const i = G.passo;
-  if (!scoperto) return `${titolo}<div class="pass"><span class="stamp">SOLO PER ${N(i).toUpperCase()}</span><h1>Passa il telefono<br>a ${N(i)}</h1><p class="lead">Gli altri non guardano.</p></div>${barra(bottone('scopri', `Sono ${N(i)}`))}`;
+  if (!scoperto) return `${titolo}<div class="pass"><span class="stamp">SOLO PER ${N(i).toUpperCase()}</span><h1>Passa il telefono<br>a ${N(i)}</h1><p class="lead">Gli altri non guardano.</p>${G.fase === 'colpo' && M.ora(G).fermo != null ? `<p class="small">${N(M.ora(G).fermo)} è in fermo e salta questo colpo.</p>` : ''}</div>${barra(bottone('scopri', `Sono ${N(i)}`))}`;
   return `${titolo}<div class="stack">${contenuto(i)}</div>${barra(bottone('fatto', testoFine, 'red', pronto(i) ? '' : 'disabled'))}`;
 }
 
@@ -86,18 +87,17 @@ function vRuolo(i) {
       <p><b>Puoi</b> falsificare una soffiata, più una per ogni colpo che saboti. Un sabotaggio sembra il furto di un ladro.</p>`
     : `<p class="lead">Uno degli altri tre è l’infiltrato. Non sai chi.</p>
       <p><b>Vinci</b> se nel voto finale tutti e tre i ladri accusano l’infiltrato e tu hai più mazzette degli altri.</p>
-      <p><b>Puoi</b> rubare al tuo compagno di colpo. Se l’altro è onesto guadagni il doppio. Se ruba anche l’altro, o se vai in fermo, perdi tutto.</p>
+      <p><b>Puoi</b> rubare al colpo. Se rubi solo tu prendi 4 mazzette, in due 2 a testa, in tre o più niente. Ma se vai in fermo perdi tutto.</p>
       <p>Parti con due mazzette.</p>`}
   </div>`;
 }
 /* Tutti hanno le stesse domande e la stessa lunghezza di pagina: altrimenti l'infiltrato si riconoscerebbe da quanto tocca lo schermo. */
 function vMossa(i) {
   const r = M.ora(G), va = M.inColpo(r, i), inf = i === G.infiltrato;
-  const altro = i === r.capo ? r.compagno : r.capo;
-  return `<h2>${va ? `Sei al colpo con ${N(altro)}` : 'Resti alla base'}</h2>
+  return `<h2>${va ? 'Che cosa fai al colpo?' : 'Sei in fermo: salti il colpo'}</h2>
     <p class="small">${inf ? `Falsificazioni: ${G.falsi}` : `Le tue mazzette: ${G.mazzette[i]}`}</p>
-    ${va ? `<div class="stack tight"><span class="kicker">Che cosa fai?</span>${scelte('mossa', [['onesto', 'Sono onesto'], ['tocca', inf ? 'Saboto il colpo' : 'Rubo']])}
-      <p class="small">${inf ? 'Se anche l’altro ruba, perde tutte le sue mazzette.' : 'Onesti tutti e due: 1 a testa. Rubi solo tu: 2 a te. Rubate tutti e due: perdi tutto.'}</p></div>` : ''}
+    ${va ? `<div class="stack tight">${scelte('mossa', [['onesto', 'Sono onesto'], ['tocca', inf ? 'Saboto il colpo' : 'Rubo']])}
+      <p class="small">${inf ? 'Per gli altri sarà un furto come un altro.' : 'Nessuno ruba: 1 a testa. Rubi solo tu: 4. Rubate in due: 2 a testa. In tre o più: niente.'}</p></div>` : ''}
     <div class="stack tight"><span class="kicker">Su chi vuoi una soffiata?</span>${persone('pedina', M.altri(i))}</div>
     <div class="stack tight"><span class="kicker">${inf && G.falsi ? 'Falsifichi la soffiata di qualcuno?' : 'Di chi sospetti? Resta segreto fino alla fine'}</span>${scelte('terza', [['', inf && G.falsi ? 'Non ora' : 'Non lo so']])}${persone('terza', M.altri(i))}</div>`;
 }
@@ -108,13 +108,13 @@ function testoSoffiata(s) {
   if (s.tipo === 'voto') return `Nell’ultimo voto segreto <b>${N(s.su)}</b> ha votato contro <b>${N(s.nome)}</b>.`;
   return `In questo round <b>${N(s.su)}</b> ha chiesto una soffiata su <b>${N(s.nome)}</b>.`;
 }
-/* Quello che chi è andato al colpo sa con certezza: è la base per accusare, o per mentire, nel faccia a faccia. */
+/* Quello che ognuno sa con certezza del colpo. Chi ha rubato sa di più, ma per usarlo deve scoprirsi. */
 function vColpoVisto(i, r) {
   if (!M.inColpo(r, i) || !r.manca) return '';
-  const inf = i === G.infiltrato, altro = N(i === r.capo ? r.compagno : r.capo), io = r.mosse[i] === 'tocca';
-  const testo = !io ? `È stato <b>${altro}</b>. ${inf ? 'Tu non hai toccato niente.' : 'Ti ha lasciato senza la tua parte.'}`
-    : r.manca === 2 ? `Avete rubato tutti e due. ${inf ? `<b>${altro}</b> ha perso tutte le mazzette.` : 'Hai perso tutte le mazzette.'}`
-    : `${inf ? 'Hai sabotato il colpo' : 'Hai rubato due mazzette'} e <b>${altro}</b> sa che sei stato tu.`;
+  const io = r.mosse[i] === 'tocca', n = ['', 'uno', 'due', 'tre', 'quattro'][r.manca];
+  const testo = i === G.infiltrato ? `${io ? 'Hai sabotato il colpo.' : 'Tu non hai toccato niente.'} ${r.manca === 1 ? (io ? 'Nessun altro ha rubato.' : 'Ha rubato una persona sola.') : `Hanno rubato in ${n}${io ? ', te compreso' : ''}.`}`
+    : !io ? 'Qualcuno ha rubato, e non sei stato tu. Per te niente mazzette.'
+    : ['', 'Hai rubato solo tu: <b>4 mazzette</b>.', 'Avete rubato in due: <b>2 mazzette</b> per te. Non sai chi è l’altro.'][r.manca] || 'Avete rubato in troppi: <b>niente mazzette</b> per nessuno.';
   return `<div class="sheet stack tight"><span class="kicker red">Che cosa sai del colpo</span><p class="soffiata">${testo}</p><p class="small">Il tavolo sa solo che manca qualcosa.</p></div>`;
 }
 function vSoffiata(i) {
@@ -136,20 +136,13 @@ const formato = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}
 setInterval(() => { const el = document.getElementById('tempo'); if (!el || !G) return; const s = resta(+el.dataset.sec); el.textContent = formato(s); el.classList.toggle('fine', s === 0); }, 250);
 
 const DOMANDE = {
-  colpo: ['C’eravate solo voi due. Chi ha rubato?', 'Almeno uno di voi due sta per mentire. Che cosa è successo?', 'Perché la banda dovrebbe fidarsi di te e non di chi era con te?'],
-  base: ['Il colpo è andato liscio e voi non c’eravate. Chi dei due ha qualcosa da nascondere?', 'Se l’infiltrato fosse uno di voi due, perché dovrebbe essere l’altro?', 'Chi, tra voi due, ha parlato troppo o troppo poco?']
+  colpo: ['Hai rubato tu? E se non sei stato tu, chi è stato?', 'Chi di voi due ha più da nascondere su questo colpo?', 'Perché la banda dovrebbe fidarsi di te e non di chi hai davanti?'],
+  base: ['Stavolta nessuno ha rubato. Chi di voi due sta solo aspettando il momento giusto?', 'Se l’infiltrato fosse uno di voi due, perché dovrebbe essere l’altro?', 'Chi, tra voi due, ha parlato troppo o troppo poco?']
 };
-function vSquadra() {
-  const r = M.ora(G);
-  return `${titoloRound('Il colpo')}<div class="stack"><h1>Comanda ${N(r.capo)}</h1>
-    ${r.fermo != null ? `<p class="lead">${N(r.fermo)} è in fermo e salta questo colpo.</p>` : ''}
-    <p class="lead">${N(r.capo)}, scegli ad alta voce chi viene con te. Gli altri possono provare a convincerti.</p>${persone('compagno', M.candidati(G))}</div>
-    ${barra(bottone('squadra', 'Si parte', 'red', bozza.compagno == null ? 'disabled' : ''))}`;
-}
 function vEsitoColpo() {
   const r = M.ora(G);
-  return `${titoloRound('Il colpo')}<div class="pass"><span class="stamp ${r.manca ? '' : 'green'}">${coppia([r.capo, r.compagno])}</span><h1>${manca(r.manca)}</h1>
-    <p class="lead">${r.manca ? `Ha rubato ${N(r.capo)}, ${N(r.compagno)} o tutti e due? E chi ruba è un ladro avido, o l’infiltrato?` : 'Tutto in ordine. Forse troppo.'}</p></div>${barra(bottone('soffiate', 'Leggete le soffiate'))}`;
+  return `${titoloRound('Il colpo')}<div class="pass"><span class="stamp ${r.manca ? '' : 'green'}">${r.fermo == null ? 'Al colpo: tutti' : `Al colpo: tutti tranne ${N(r.fermo)}`}</span><h1>${manca(r.manca)}</h1>
+    <p class="lead">${r.manca ? 'Almeno uno di voi ha rubato. Forse più di uno. E uno di quelli che rubano può essere l’infiltrato.' : 'Nessuno ha rubato: una mazzetta a ogni ladro andato al colpo. Tutto in ordine. Forse troppo.'}</p></div>${barra(bottone('soffiate', 'Leggete le soffiate'))}`;
 }
 function vDuello() {
   const r = M.ora(G), p = G.passo, [a, b] = r.duello;
@@ -187,7 +180,7 @@ function vArringhe() {
 function vEsito() {
   const e = G.esito, I = G.infiltrato, v = e.vincitori;
   const righe = G.round.map((r, k) => {
-    const fatti = [r.capo, r.compagno].map((i) => `${N(i)} ${r.mosse[i] === 'onesto' ? 'ha lasciato tutto' : i === I ? 'ha sabotato' : 'ha rubato'}`).join(', ');
+    const fatti = M.alColpo(r).map((i) => `${N(i)} ${r.mosse[i] === 'onesto' ? 'non ha rubato' : i === I ? 'ha sabotato' : 'ha rubato'}`).join(', ');
     return `<div class="sheet stack tight"><span class="kicker red">Round ${k + 1}</span><p>${fatti}.</p>
       ${r.falsata != null ? `<p>Soffiata falsa a ${N(r.falsata)}: «${testoSoffiata(r.soffiate[r.falsata])}»</p>` : ''}
       <p class="small">Sospetti: ${M.altri(I).map((i) => `${N(i)} → ${r.sospetti[i] == null ? 'non sa' : N(r.sospetti[i])}`).join(' · ')}</p>
@@ -204,7 +197,6 @@ function vPartita() {
   const si = () => true;
   switch (G.fase) {
     case 'ruoli': return passaggio(testata('I fascicoli'), vRuolo, si);
-    case 'squadra': return vSquadra();
     case 'colpo': return passaggio(titoloRound('Mosse segrete'), vMossa, (i) => bozza.pedina != null && bozza.terza != null && (!M.inColpo(M.ora(G), i) || bozza.mossa));
     case 'esitoColpo': return vEsitoColpo();
     case 'soffiata': return passaggio(titoloRound('Le soffiate'), vSoffiata, si);
@@ -225,7 +217,7 @@ function render(alto = true) {
 function registro() {
   const righe = G.round.map((r, k) => {
     const x = [];
-    if (r.compagno != null) x.push(`Al colpo: ${coppia([r.capo, r.compagno])}`);
+    x.push(r.fermo == null ? 'Al colpo: tutti' : `Al colpo: tutti tranne ${N(r.fermo)}`);
     if (Object.keys(r.soffiate).length) x.push(manca(r.manca));
     if (Object.keys(r.crede).length) x.push(M.giudici(r).map((j) => `${N(j)} ha creduto a ${N(r.crede[j])}`).join(', '));
     if (Object.keys(r.voti).length === 4) { const c = M.conteggio(r); x.push(`Voti: ${M.TUTTI.map((i) => `${N(i)} ${c[i]}`).join(', ')}`); if (r.fermato != null) x.push(vPagina(r)); }
@@ -271,7 +263,6 @@ const A = {
     else M.votaFinale(G, i, +bozza.voto);
     copri();
   },
-  squadra() { M.scegli(G, +bozza.compagno); copri(); },
   soffiate() { fase('soffiata'); },
   via() { conto(+document.getElementById('tempo').dataset.sec); },
   piu() { G.t.fine = Math.max(G.t.fine, Date.now()) + 60000; },

@@ -12,9 +12,9 @@ Siete una banda di ladri e uno di voi è un infiltrato della polizia. Nessuno vi
 
 Tre ladri, un infiltrato, quattro round. L'infiltrato si sorteggia a ogni partita: chi lo è appena stato ha 1 probabilità su 10, gli altri 3 su 10, e nessuno lo è tre volte di fila.
 
-1. **Il colpo.** Chi comanda, a turno, sceglie con chi andare. In segreto ognuno dei due è onesto o ruba (per l'infiltrato, rubare è sabotare). Il tavolo sa solo se manca qualcosa, mai chi o quanti.
+1. **Il colpo.** Ci vanno tutti, tranne chi è in fermo. In segreto ognuno è onesto o ruba (per l'infiltrato, rubare è sabotare). Il tavolo sa solo se manca qualcosa, mai chi o quanti.
 2. **La soffiata.** Ognuno sceglie su chi informarsi e legge qualcosa che vede solo lui. L'infiltrato può falsificare la soffiata di un altro: ha una falsificazione, più una per ogni sabotaggio. Ai ladri il telefono chiede invece di chi sospettano: serve al finale, e a dare a tutti lo stesso numero di tocchi.
-3. **Il faccia a faccia.** Se manca qualcosa si affrontano i due del colpo, altrimenti i due rimasti alla base. 45 secondi a testa. Se gli altri due credono alla stessa persona, l'altra parte con un voto contro.
+3. **Il faccia a faccia.** L'app sceglie i due che si sono affrontati di meno, mai chi è in fermo. 45 secondi a testa. Se gli altri due credono alla stessa persona, l'altra parte con un voto contro.
 4. **Il dibattito.** Quattro minuti, prolungabili.
 5. **Il voto segreto.** Chi ha più voti va in fermo: salta il colpo successivo, perde le mazzette e scopre una pagina del suo fascicolo. In parità, nessuno.
 
@@ -26,18 +26,19 @@ Ogni ladro parte con 2 mazzette; l'infiltrato non ne ha. A ogni colpo:
 
 | Che cosa succede | Mazzette |
 |---|---|
-| Nessuno dei due ruba | 1 a testa |
-| Ruba uno solo | 2 a lui, 0 all'altro |
-| Rubano tutti e due | Chi ha rubato perde tutto |
+| Nessuno ruba | 1 a testa |
+| Ruba uno solo | 4 a lui |
+| Rubano in due | 2 a testa a chi ha rubato |
+| Rubano in tre o più | Niente per nessuno |
 
-Rubare conviene solo se ci si fida dell'onestà dell'altro. Chi è andato al colpo capisce in privato che cosa è successo; il resto del tavolo deve decidere a chi credere.
+Il sabotaggio dell'infiltrato conta come un furto. Chi ruba capisce dalle proprie mazzette in quanti erano; chi è onesto sa solo di non essere stato lui.
 
 ### Le soffiate
 
 | Tipo | Che cosa dice | Quando |
 |---|---|---|
 | `voce` | L'infiltrato è uno fra due nomi | Una volta a testa, in un round a caso dal 2 al 4 |
-| `mani` | Se una persona ha rubato | Manca qualcosa e chi legge era alla base |
+| `mani` | Se una persona ha rubato | Manca qualcosa e chi legge non lo sa già |
 | `voto` | Per chi ha votato una persona nell'ultimo voto segreto | Dal round 2 |
 | `pedina` | Su chi si è informata una persona | Negli altri casi |
 | `copertura` | Due nomi da raccontare, al posto della `voce` | Solo all'infiltrato |

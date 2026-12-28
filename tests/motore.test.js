@@ -15,23 +15,27 @@ for (let n = 0; n < N; n++) {
   for (let t = 1; t <= M.ROUND; t++) {
     const r = M.ora(g);
     assert.equal(g.turno, t);
-    assert.notEqual(r.capo, r.fermo);
-    assert(!M.candidati(g).includes(r.fermo) && M.candidati(g).length >= 2);
-    M.scegli(g, caso(M.candidati(g)));
+    assert.equal(r.fermo, t > 1 ? g.round[t - 2].fermato : null);
+    assert.equal(M.alColpo(r).length, r.fermo == null ? 4 : 3);
     const prima = g.mazzette.slice();
     for (const i of M.TUTTI) M.mossa(g, i, { mossa: M.inColpo(r, i) ? caso(['onesto', 'tocca']) : undefined, pedina: caso(M.altri(i)), falsa: i === I && rnd() < .6 ? caso(M.altri(i)) : null }, rnd);
     assert(g.falsi >= 0 && g.mazzette[I] === 0);
     assert.equal(r.manca, Object.values(r.mosse).filter((x) => x === 'tocca').length);
+    const rubano = Object.values(r.mosse).filter((x) => x === 'tocca').length;
     for (const i of M.altri(I)) {
-      const m = r.mosse[i], altro = i === r.capo ? r.compagno : r.capo, a = r.mosse[altro];
-      const atteso = !m ? prima[i] : m === 'onesto' ? prima[i] + (a === 'onesto' ? 1 : 0) : a === 'onesto' ? prima[i] + 2 : 0;
-      assert.equal(g.mazzette[i], atteso);
+      const m = r.mosse[i], preso = !m ? 0 : rubano === 0 ? 1 : m === 'onesto' ? 0 : rubano === 1 ? 4 : rubano === 2 ? 2 : 0;
+      assert.equal(g.mazzette[i], prima[i] + preso);
     }
+    assert.equal(new Set(r.duello).size, 2); assert(!r.duello.includes(r.fermo));
     for (const i of M.TUTTI) {
       const s = r.soffiate[i]; visto[s.tipo + (s.falsa ? '-falsa' : '')] = 1;
       assert.equal(s.falsa, r.falsata === i);
       if (s.tipo === 'voce') { assert.equal(s.coppia.includes(I), !s.falsa); assert(!s.coppia.includes(i)); assert.equal(new Set(s.coppia).size, 2); }
-      if (s.tipo === 'mani') { assert.equal(s.sporche === (r.mosse[s.su] === 'tocca'), !s.falsa); assert(r.manca && !M.inColpo(r, i)); }
+      if (s.tipo === 'mani') { assert.equal(s.sporche === (r.mosse[s.su] === 'tocca'), !s.falsa); assert(r.manca && s.su !== r.fermo);
+        // chi legge non deve poterla smentire con ciò che sa: deve esistere una combinazione di mosse compatibile
+        const al = M.alColpo(r), cop = al.filter((k) => k !== i), io = r.mosse[i];
+        const ok = [...Array(2 ** cop.length).keys()].some((b) => { const n = cop.filter((_, k) => b >> k & 1).length + (io === 'tocca'); return !!(b >> cop.indexOf(s.su) & 1) === s.sporche && n > 0 && (io !== 'tocca' || M.premio(n) === M.premio(rubano)); });
+        assert(ok || i === I, 'soffiata impossibile'); }
       if (s.tipo === 'voto') {
         const p = g.round[t - 2]; assert.equal(s.nome === p.voti[s.su], !s.falsa);
         assert(M.altri(i).some((k) => p.voti[k] === s.nome));

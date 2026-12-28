@@ -6,7 +6,7 @@
 .banda .lead{font-size:21px;line-height:1.45}
 .banda .small{font-size:16px;color:var(--ink2)}
 .banda .kicker{font-size:15px}
-.banda .stamp{font-size:15px}
+.banda .stamp{font-size:15px;white-space:normal;max-width:94%}
 .banda .stack{gap:18px}
 .banda .stack.tight{gap:10px}
 .banda .btn{height:auto;min-height:60px;padding:10px 18px;font-size:18px;line-height:1.2;text-align:center}

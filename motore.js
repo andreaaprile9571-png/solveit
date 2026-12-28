@@ -18,9 +18,8 @@ const Motore = (() => {
     return pesi.findIndex((p) => (t -= p) < 0);
   }
   function nuova(nomi, rnd = Math.random, passati = []) {
-    const primo = Math.floor(rnd() * 4);
-    const g = { v: 2, nomi, infiltrato: sorteggia(nomi, passati, rnd), turno: 0, fase: 'ruoli', passo: 0,
-      coda: TUTTI.map((k) => (primo + k) % 4), fermo: null, mazzette: [0, 0, 0, 0], falsi: 1,
+    const g = { v: 3, nomi, infiltrato: sorteggia(nomi, passati, rnd), turno: 0, fase: 'ruoli', passo: 0,
+      fermo: null, mazzette: [0, 0, 0, 0], falsi: 1,
       // il round in cui ciascuno riceve la voce sull'infiltrato: una sola a testa
       voce: TUTTI.map(() => 2 + Math.floor(rnd() * 3)),
       round: [], votiFinali: {}, esito: null, t: null };
@@ -31,15 +30,13 @@ const Motore = (() => {
 
   function nuovoRound(g) {
     g.turno++;
-    const capo = g.coda.find((i) => i !== g.fermo) ?? (g.fermo + 1) % 4;
-    g.coda = g.coda.filter((i) => i !== capo);
-    g.round.push({ capo, compagno: null, fermo: g.fermo, mosse: {}, pedina: {}, sospetti: {}, falsata: null, manca: 0, soffiate: {},
+    g.round.push({ fermo: g.fermo, mosse: {}, pedina: {}, sospetti: {}, falsata: null, manca: 0, soffiate: {},
       duello: null, domanda: 0, crede: {}, ombra: null, voti: {}, fermato: null, pagina: null });
-    g.fase = 'squadra'; g.passo = 0; g.t = null;
+    g.fase = 'colpo'; g.passo = 0; g.t = null;
   }
-  const candidati = (g) => altri(ora(g).capo).filter((i) => i !== ora(g).fermo);
-  function scegli(g, i) { if (!candidati(g).includes(i)) throw Error('compagno non valido'); ora(g).compagno = i; g.fase = 'colpo'; g.passo = 0; }
-  const inColpo = (r, i) => i === r.capo || i === r.compagno;
+  // al colpo vanno tutti, tranne chi è in fermo
+  const inColpo = (r, i) => i !== r.fermo;
+  const alColpo = (r) => TUTTI.filter((i) => inColpo(r, i));
 
   // mossa: 'onesto' o 'tocca' (il ladro intasca, l'infiltrato sabota); solo per chi va al colpo
   function mossa(g, i, { mossa: m, pedina, falsa, sospetto = null }, rnd = Math.random) {
@@ -53,26 +50,33 @@ const Motore = (() => {
     if (i === g.infiltrato && falsa != null && falsa !== i && g.falsi > 0) { r.falsata = falsa; g.falsi--; }
     if (++g.passo === 4) chiudiColpo(g, rnd);
   }
-  /* Rubare è un azzardo, non una rendita: conviene solo se l'altro è onesto.
-     Nessuno dei due toccati: 1 mazzetta a testa. Tocca uno solo: 2 a lui, 0 all'altro. Toccano entrambi: chi ha toccato perde tutto.
-     r.manca (quante parti mancano) non va mai mostrato al tavolo: pubblico è solo se manca qualcosa. */
-  function paga(g, r) {
-    for (const i of [r.capo, r.compagno]) {
-      if (i === g.infiltrato) continue;
-      if (r.manca === 0) g.mazzette[i] += 1;
-      else if (r.mosse[i] === 'tocca') g.mazzette[i] = r.manca === 1 ? g.mazzette[i] + 2 : 0;
-    }
-  }
+  /* Mazzette per chi ruba, secondo quanti rubano (il sabotaggio dell'infiltrato conta come un furto).
+     r.manca, cioè quanti hanno rubato, non va mai mostrato al tavolo: pubblico è solo se manca qualcosa. */
+  const premio = (quanti) => [0, 4, 2][quanti] || 0;
   function chiudiColpo(g, rnd) {
-    const r = ora(g);
-    for (const i of [r.capo, r.compagno]) if (r.mosse[i] === 'tocca') { r.manca++; if (i === g.infiltrato) g.falsi++; }
-    paga(g, r);
+    const r = ora(g), chi = alColpo(r);
+    r.manca = chi.filter((i) => r.mosse[i] === 'tocca').length;
+    for (const i of chi) {
+      if (i === g.infiltrato) { if (r.mosse[i] === 'tocca') g.falsi++; }
+      else if (!r.manca) g.mazzette[i] += 1;
+      else if (r.mosse[i] === 'tocca') g.mazzette[i] += premio(r.manca);
+    }
     for (const i of TUTTI) r.soffiate[i] = soffiata(g, i, rnd);
-    r.duello = r.manca ? [r.capo, r.compagno] : TUTTI.filter((i) => !inColpo(r, i));
-    if (rnd() < 0.5) r.duello.reverse();
+    r.duello = sfidanti(g, rnd);
     r.domanda = Math.floor(rnd() * 3);
     g.fase = 'esitoColpo'; g.passo = 0;
   }
+  /* Chi si affronta dipende solo da fatti pubblici (chi è in fermo, chi si è già affrontato): non deve tradire niente. */
+  function sfidanti(g, rnd) {
+    const fatti = g.round.slice(0, -1).map((r) => r.duello), chi = alColpo(ora(g));
+    const volte = (i) => fatti.filter((d) => d.includes(i)).length;
+    const peso = ([a, b]) => volte(a) + volte(b) + (fatti.some((d) => d.includes(a) && d.includes(b)) ? 10 : 0);
+    const coppie = mescola(chi.flatMap((a, k) => chi.slice(k + 1).map((b) => [a, b])), rnd);
+    const min = Math.min(...coppie.map(peso));
+    return mescola(coppie.find((c) => peso(c) === min), rnd);
+  }
+  // Chi ha rubato capisce dalle mazzette in quanti erano: se ne ricava che cosa hanno fatto tutti gli altri, la soffiata sulle mani è inutile.
+  const saGia = (g, r, i) => r.mosse[i] === 'tocca' && (r.manca === 1 || r.manca === alColpo(r).length && r.manca === 3);
 
   /* Una soffiata falsa non deve mai essere smentita da ciò che chi la legge sa già (se manca qualcosa,
      il proprio voto, il conteggio dei voti): altrimenti la falsificazione si scoprirebbe da sola. */
@@ -85,7 +89,7 @@ const Motore = (() => {
       const coppia = falsa ? innocenti : [g.infiltrato, caso(innocenti, rnd)];
       return { tipo: 'voce', su: x, coppia: coppia.slice().sort(), falsa };
     }
-    if (r.manca && inColpo(r, x) && !inColpo(r, chi)) {
+    if (r.manca && inColpo(r, x) && !saGia(g, r, chi)) {
       const sporche = r.mosse[x] === 'tocca';
       return { tipo: 'mani', su: x, sporche: falsa ? !sporche : sporche, falsa };
     }
@@ -143,6 +147,6 @@ const Motore = (() => {
     g.esito = { preso, contro, vincitori: preso ? ladri.filter((k) => g.mazzette[k] === max) : [g.infiltrato] };
     g.fase = 'esito'; g.passo = 0;
   }
-  return { ROUND, VOTI_FINALI, TUTTI, altri, nuova, ora, nuovoRound, candidati, scegli, inColpo, mossa, giudici, credi, chiudiDuello, vota, conteggio, dopoVoto, votaFinale };
+  return { ROUND, VOTI_FINALI, TUTTI, altri, nuova, ora, nuovoRound, inColpo, alColpo, premio, mossa, giudici, credi, chiudiDuello, vota, conteggio, dopoVoto, votaFinale };
 })();
 if (typeof module !== 'undefined') module.exports = Motore;
