@@ -19,7 +19,7 @@ const server = http.createServer((q, r) => {
   p.setDefaultTimeout(10000);
   const attesa = 'versione ' + fs.readFileSync(path.join(NUOVA, 'gioco.js'), 'utf8').match(/VERSIONE = (\d+)/)[1];
   await p.goto(url); await p.evaluate(() => navigator.serviceWorker.ready); await p.reload();
-  await p.click('[data-act="nuova"]'); await p.click('[data-act="inizia"]');
+  await p.click('[data-act="nuova"]'); if (await p.locator('[data-act="nomi"]').count()) await p.click('[data-act="nomi"]'); await p.click('[data-act="inizia"]');
   const prima = await p.evaluate(() => localStorage.getItem('solveit.banda'));
   assert(!(await p.content()).includes(attesa));
   vecchia = false;
@@ -27,7 +27,7 @@ const server = http.createServer((q, r) => {
   if (VECCHIA) await p.goto(url); else await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await p.waitForFunction((t) => document.body.textContent.includes(t), attesa);
   assert.equal(await p.evaluate(() => localStorage.getItem('solveit.banda')), prima, 'partita persa');
-  await p.click('[data-act="riprendi"]');
+  if (!VECCHIA) await p.click('[data-act="riprendi"]'); // una versione precedente può avere partite con regole diverse
   assert.deepEqual((await p.evaluate(() => caches.keys())).length, 1);
   await b.close(); server.close(); console.log('aggiornamento: la versione nuova arriva da sola, partita conservata');
 })().catch((e) => { console.error(e); process.exit(1); });

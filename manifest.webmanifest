@@ -1,7 +1,7 @@
 {
   "name": "SolveIt",
   "short_name": "SolveIt",
-  "description": "Il quarto uomo: un gioco di accuse, alleanze e bugie per quattro giocatori allo stesso tavolo.",
+  "description": "Il quarto uomo: un gioco di accuse, alleanze e bugie per 4-10 giocatori allo stesso tavolo.",
   "lang": "it",
   "start_url": "./",
   "scope": "./",

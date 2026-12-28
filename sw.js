@@ -1,5 +1,5 @@
 // Cache per giocare offline. Cambia VERSION a ogni rilascio, così i telefoni scaricano i file nuovi.
-const VERSION = 'solveit-v8';
+const VERSION = 'solveit-v9';
 const SHELL = ['./', 'index.html', 'style.css', 'banda.css', 'motore.js', 'gioco.js', 'manifest.webmanifest',
   'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'fonts/fonts.css',
   'fonts/special-elite-latin-400-normal.woff2', 'fonts/courier-prime-latin-400-normal.woff2', 'fonts/courier-prime-latin-700-normal.woff2',

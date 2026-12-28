@@ -20,6 +20,15 @@
 .scelta{min-height:64px;padding:10px 12px;border:2px solid var(--ink);background:var(--paper);font-family:var(--mono);font-weight:700;font-size:18px;line-height:1.25;overflow-wrap:anywhere}
 .scelta[aria-pressed=true]{background:var(--ink);color:var(--paper)}
 .scelta:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+/* Tanti nomi: due colonne anche sul telefono, con il testo che si adatta alla larghezza. */
+.scelte.due{grid-template-columns:repeat(2,minmax(0,1fr))}
+.scelte.due .scelta{padding:10px 6px;font-size:clamp(14px,4.3vw,18px)}
+.scelte.numeri{grid-template-columns:repeat(4,minmax(0,1fr))}
+.scelte.numeri .scelta{font-size:24px;padding:10px 4px}
+.scelta:disabled{opacity:.4}
+.regolette span{flex:1}
+.regolette>div{padding:9px 0}
+.regolette i{font-size:18px}
 .nomi{display:grid;gap:12px}
 .nomi label{display:grid;gap:4px}
 .tempo{font-family:var(--type);font-size:clamp(84px,26vw,150px);line-height:1;text-align:center;font-variant-numeric:tabular-nums}
@@ -27,6 +36,7 @@
 .contro{display:grid;gap:4px;align-items:center;text-align:center;font-family:var(--type);font-size:clamp(26px,7vw,44px);line-height:1.1;overflow-wrap:anywhere}
 .contro span{font-family:var(--mono);font-size:18px;color:var(--red)}
 .soffiata{font-size:25px;line-height:1.4}
+.banda .sheet,.banda h1,.banda h2,.banda .lead,.banda .small{overflow-wrap:anywhere}
 .voci{display:grid;gap:0}
 .voci>div{display:flex;gap:12px;align-items:baseline;justify-content:space-between;padding:12px 0;border-top:1px solid var(--line)}
 .voci b{font-family:var(--type);font-weight:400;font-size:24px;overflow-wrap:anywhere}
@@ -34,4 +44,4 @@
 .banda .pass{min-height:62dvh;padding-top:12px}
 .banda .pass h1{overflow-wrap:anywhere}
 .banda .modal .sheet{max-width:640px;font-size:18px}
-@media (min-width:700px){.scelte.tre{grid-template-columns:repeat(3,minmax(0,1fr))}.contro{grid-template-columns:1fr auto 1fr;gap:16px}.banda .kicker,.banda .stamp{font-size:18px}.banda .field{font-size:24px;height:64px}.tempo{font-size:210px}.nomi{grid-template-columns:1fr 1fr}.banda{font-size:22px}.banda .lead{font-size:24px}.banda .small{font-size:18px}.soffiata{font-size:30px}.banda .btn,.scelta{font-size:20px}}
+@media (min-width:700px){.scelte.tre{grid-template-columns:repeat(3,minmax(0,1fr))}.contro{grid-template-columns:1fr auto 1fr;gap:16px;font-size:34px}.banda .kicker,.banda .stamp{font-size:18px}.banda .field{font-size:24px;height:64px}.tempo{font-size:210px}.nomi{grid-template-columns:1fr 1fr}.scelte.due .scelta{font-size:20px}.scelte.numeri{grid-template-columns:repeat(7,minmax(0,1fr))}.banda{font-size:22px}.banda .lead{font-size:24px}.banda .small{font-size:18px}.soffiata{font-size:30px}.banda .btn,.scelta{font-size:20px}}

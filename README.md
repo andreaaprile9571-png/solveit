@@ -1,8 +1,8 @@
 # SolveIt · Il quarto uomo
 
-Un gioco di accuse, alleanze e bugie per **quattro giocatori** allo stesso tavolo, con un solo telefono o tablet che passa di mano in mano. Circa 40 minuti.
+Un gioco di accuse, alleanze e bugie per **4-10 giocatori** allo stesso tavolo, con un solo telefono o tablet che passa di mano in mano. Da 40 a 55 minuti, secondo quanti siete (stima).
 
-Siete una banda di ladri e uno di voi è un infiltrato della polizia. Nessuno viene eliminato, e anche i ladri hanno i loro motivi per mentire.
+Siete una banda di ladri e uno o più di voi sono infiltrati della polizia. Nessuno viene eliminato, e anche i ladri hanno i loro motivi per mentire.
 
 - File statici in HTML, CSS e JavaScript: nessun server, nessun build.
 - Si installa da Safari (**Condividi → Aggiungi alla schermata Home**) e funziona offline dopo la prima apertura.
@@ -10,15 +10,25 @@ Siete una banda di ladri e uno di voi è un infiltrato della polizia. Nessuno vi
 
 ## Le regole
 
-Tre ladri, un infiltrato, quattro round. L'infiltrato si sorteggia a ogni partita: chi lo è appena stato ha 1 probabilità su 10, gli altri 3 su 10, e nessuno lo è tre volte di fila.
+All'inizio si sceglie quanti si è e quanti sono gli infiltrati; le regole si adattano da sole (`regole(p, k)` in `motore.js`). Gli infiltrati si sorteggiano a ogni partita: chi lo è appena stato ha un terzo delle probabilità degli altri, e nessuno lo è tre volte di fila. Se sono più di uno, si conoscono tra loro e vincono insieme.
+
+| Giocatori | Infiltrati (consigliati) | Round | In fermo a ogni voto | Dibattito | Arringa |
+|---|---|---|---|---|---|
+| 4 | 1 | 4 | 1 | 4 min | 60 s |
+| 5 | 1 | 4 | 1 | 4 min | 60 s |
+| 6 | 1-2 (1) | 4 | 1 | 5 min | 60 s |
+| 7 | 1-2 (2) | 3 | 1 | 5 min | 45 s |
+| 8 | 1-2 (2) | 3 | fino a 2 | 5 min | 45 s |
+| 9 | 1-3 (2) | 3 | fino a 2 | 6 min | 30 s |
+| 10 | 1-3 (3) | 3 | fino a 2 | 6 min | 30 s |
 
 1. **Il colpo.** Ci vanno tutti, tranne chi è in fermo. In segreto ognuno è onesto o ruba (per l'infiltrato, rubare è sabotare). Il tavolo sa solo se manca qualcosa, mai chi o quanti.
 2. **La soffiata.** Ognuno sceglie su chi informarsi e legge qualcosa che vede solo lui. L'infiltrato può falsificare la soffiata di un altro: ha una falsificazione, più una per ogni sabotaggio. Ai ladri il telefono chiede invece di chi sospettano: serve al finale, e a dare a tutti lo stesso numero di tocchi.
-3. **Il faccia a faccia.** L'app sceglie i due che si sono affrontati di meno, mai chi è in fermo. 45 secondi a testa. Se gli altri due credono alla stessa persona, l'altra parte con un voto contro.
-4. **Il dibattito.** Quattro minuti, prolungabili.
-5. **Il voto segreto.** Chi ha più voti va in fermo: salta il colpo successivo, perde le mazzette e scopre una pagina del suo fascicolo. In parità, nessuno.
+3. **Il faccia a faccia.** L'app sceglie i due che si sono affrontati di meno, mai chi è in fermo. 45 secondi a testa. Gli altri dicono a chi credono (da 6 giocatori, per alzata di mano): chi convince meno persone parte con un voto contro. In parità, nessuno.
+4. **Il dibattito.** Dura quanto dice la tabella, prolungabile.
+5. **Il voto segreto.** Chi ha più voti va in fermo: salta il colpo successivo, perde le mazzette e scopre una pagina del suo fascicolo. Chi è in parità per l'ultimo posto resta fuori.
 
-Alla fine un'arringa di un minuto a testa e l'ultimo voto. Servono tre voti sull'infiltrato: se arrivano, vince il ladro con più mazzette (a pari merito, insieme); altrimenti vince l'infiltrato.
+Alla fine un'arringa a testa e l'ultimo voto, in cui ognuno accusa tante persone quanti sono gli infiltrati. Un infiltrato è preso con i voti di due terzi dei ladri, arrotondati per eccesso (in quattro giocatori, tutti e tre). Con uno o due infiltrati vanno presi tutti, con tre ne bastano due: se ci si riesce, vince il ladro con più mazzette (a pari merito, insieme); altrimenti vincono gli infiltrati.
 
 ### Le mazzette
 
@@ -27,9 +37,10 @@ Ogni ladro parte con 2 mazzette; l'infiltrato non ne ha. A ogni colpo:
 | Che cosa succede | Mazzette |
 |---|---|
 | Nessuno ruba | 1 a testa |
-| Ruba uno solo | 4 a lui |
-| Rubano in due | 2 a testa a chi ha rubato |
-| Rubano in tre o più | Niente per nessuno |
+| Ruba al massimo metà del tavolo | Una mazzetta per giocatore, divisa tra chi ha rubato (per difetto) |
+| Rubano in di più | Niente per nessuno |
+
+In quattro: 4 a chi ruba da solo, 2 a testa in due, niente in tre o più. In dieci: 10, 5, 3, 2, 2, poi niente.
 
 Il sabotaggio dell'infiltrato conta come un furto. Chi ruba capisce dalle proprie mazzette in quanti erano; chi è onesto sa solo di non essere stato lui.
 
@@ -37,11 +48,11 @@ Il sabotaggio dell'infiltrato conta come un furto. Chi ruba capisce dalle propri
 
 | Tipo | Che cosa dice | Quando |
 |---|---|---|
-| `voce` | L'infiltrato è uno fra due nomi | Una volta a testa, in un round a caso dal 2 al 4 |
+| `voce` | C'è un infiltrato fra questi nomi (da 2 a 5) | Una volta, dal round 2 in poi, a quattro ladri al massimo |
 | `mani` | Se una persona ha rubato | Manca qualcosa e chi legge non lo sa già |
 | `voto` | Per chi ha votato una persona nell'ultimo voto segreto | Dal round 2 |
 | `pedina` | Su chi si è informata una persona | Negli altri casi |
-| `copertura` | Due nomi da raccontare, al posto della `voce` | Solo all'infiltrato |
+| `copertura` | Nomi da raccontare, al posto della `voce` | Solo agli infiltrati |
 
 Una soffiata falsa non contraddice mai ciò che chi la legge sa già con certezza.
 
@@ -56,7 +67,7 @@ Una soffiata falsa non contraddice mai ciò che chi la legge sa già con certezz
 | `tests/` | Le prove automatiche |
 | `archivio.html`, `app.js`, `indagine.js`, `data/indagini.json` | Le 70 indagini precedenti: conservate, non collegate dalla home e non più sviluppate |
 
-La partita è salvata in `localStorage` alla chiave `solveit.banda`: `nomi`, `infiltrato`, `turno`, `fase`, `mazzette`, `falsi` e un elemento per round in `round`. I giocatori sono indici da 0 a 3, nell'ordine in cui siedono.
+La partita è salvata in `localStorage` alla chiave `solveit.banda`: `nomi`, `infiltrati`, `turno`, `fase`, `mazzette`, `falsi` e un elemento per round in `round`. I giocatori sono indici da 0, nell'ordine in cui siedono.
 
 ## Prove
 
@@ -68,6 +79,8 @@ node tests/partite.js
 node tests/archivio.js
 node tests/aggiornamento.js
 ```
+
+`SCHERMO=iphone node tests/partite.js` prova uno schermo solo: i quattro (`iphone-se`, `iphone`, `ipad`, `ipad-orizzontale`) si possono lanciare insieme.
 
 La prima gioca 20.000 partite a caso contro le regole. La seconda gioca partite complete toccando i pulsanti su iPhone e iPad, con ricariche a metà e prova offline. La terza controlla le 70 indagini archiviate. La quarta controlla che un telefono con la versione vecchia si aggiorni da solo.
 

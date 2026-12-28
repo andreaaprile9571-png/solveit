@@ -10,7 +10,10 @@ const server = http.createServer((q, r) => {
   fs.readFile(f, (e, b) => { r.writeHead(e ? 404 : 200, { 'content-type': TIPI[path.extname(f)] || 'text/plain' }); r.end(b); });
 });
 const SCHERMI = { 'iphone-se': [320, 568], iphone: [390, 844], ipad: [820, 1180], 'ipad-orizzontale': [1180, 820] };
-const NOMI = ['Massimiliano', 'Anna', '<b>Lu</b>', "D'Angelo"];
+const NOMI = ['Massimiliano', 'Anna', '<b>Lu</b>', "D'Angelo", 'Mariafranca', 'Bo', 'Mariavittori', 'Gió', 'Ermenegildo', 'WWWWWWWWWWWW'];
+// giocatori, infiltrati, presi o no: ogni schermo comincia con la partita in quattro
+const TAVOLI = { 'iphone-se': [[4, 1, true], [10, 3, false], [6, 2, true]], iphone: [[4, 1, true], [4, 1, false], [9, 3, true], [7, 2, false]],
+  ipad: [[4, 1, true], [5, 1, false], [10, 1, true]], 'ipad-orizzontale': [[4, 1, true], [8, 2, false], [6, 1, true]] };
 
 (async () => {
   await new Promise((ok) => server.listen(0, ok));
@@ -30,7 +33,7 @@ const NOMI = ['Massimiliano', 'Anna', '<b>Lu</b>', "D'Angelo"];
     const controlla = async (dove) => {
       const k = await p.evaluate(() => ({ largo: document.documentElement.scrollWidth - innerWidth,
         piccoli: [...document.querySelectorAll('button')].filter((b) => b.offsetHeight && b.offsetHeight < 48).map((b) => b.textContent),
-        fuori: [...document.querySelectorAll('button')].filter((b) => b.scrollWidth > b.clientWidth + 1).map((b) => b.textContent) }));
+        fuori: [...document.querySelectorAll('button, .voci > div')].filter((b) => b.scrollWidth > b.clientWidth + 1).map((b) => b.textContent) }));
       const spezzati = await p.evaluate(() => [...document.querySelectorAll('.scelta, .contro > div')].filter((el) => {
         const r = document.createRange(); r.selectNodeContents(el); return !/\s/.test(el.textContent.trim()) && new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size > 1; }).map((el) => el.textContent));
       assert.deepEqual(spezzati, [], `${nome} ${dove}: nomi spezzati su due righe`);
@@ -38,75 +41,92 @@ const NOMI = ['Massimiliano', 'Anna', '<b>Lu</b>', "D'Angelo"];
       assert.deepEqual([...k.piccoli, ...k.fuori], [], `${nome} ${dove}: pulsanti piccoli o tagliati`);
       if (FOTO && !viste.has(dove)) { viste.add(dove); await p.screenshot({ path: path.join(FOTO, `${nome}-${dove}.png`), fullPage: false }); }
     };
+    let P = 4, K = 1, coda = '';
+    const T = () => Array.from({ length: P }, (_, i) => i);
     // «Passa il telefono»: sulla schermata pubblica non deve esserci niente di segreto
     const passa = async (dove, fai) => {
-      for (let i = 0; i < 4; i++) {
+      for (let i = 0; i < P; i++) {
         assert.equal(await p.locator('#app [data-act="fatto"]').count(), 0);
-        await controlla('passa');
+        await controlla('passa' + coda);
         await act('scopri'); if (fai) await fai(i);
-        await controlla(`${dove}${(await stato()).infiltrato === i ? '-infiltrato' : ''}`);
+        await controlla(`${dove}${(await stato()).infiltrati.includes(i) ? '-infiltrato' : ''}${coda}`);
         await act('fatto');
       }
     };
     await p.goto(url); await controlla('home');
     await act('regole'); await controlla('regole'); await tocca('.modal [data-act="chiudi"]');
 
-    for (const catturato of [true, false]) {
-      await act(catturato ? 'nuova' : 'rivincita');
-      if (catturato) {
+    for (const [n, [giocatori, spie, catturato]] of TAVOLI[nome].entries()) {
+      P = giocatori; K = spie; coda = P === 4 ? '' : `-${P}-${K}`;
+      if (n) { // la rivincita propone lo stesso tavolo, ma si può cambiare
+        const prima = (await stato()).nomi.length;
+        await act('rivincita'); assert.equal(await p.locator('[data-nome]').count(), prima); await act('quanti');
+      } else await act('nuova');
+      await campo('p', P); await campo('k', K); await controlla('tavolo' + coda);
+      await act('nomi'); assert.equal(await p.locator('[data-nome]').count(), P);
+      if (n) for (const i of T()) await p.fill(`[data-nome="${i}"]`, NOMI[i]);
+      else {
         for (let i = 0; i < 4; i++) await p.fill(`[data-nome="${i}"]`, i ? NOMI[i] : NOMI[1].toUpperCase());
         await act('inizia'); assert.equal(await p.locator('[role=alert]').count(), 1, 'nomi doppi accettati');
         await p.fill('[data-nome="0"]', NOMI[0]);
       }
-      await controlla('nomi'); await act('inizia');
+      await controlla('nomi' + coda); await act('inizia');
       // ricaricare mentre si legge un segreto deve coprirlo
       await act('scopri'); assert.equal(await p.locator('#app [data-act="fatto"]').count(), 1);
       await p.reload(); await act('riprendi'); assert.equal(await p.locator('#app [data-act="fatto"]').count(), 0, 'segreto visibile dopo la ricarica');
       await passa('ruolo');
-      for (let t = 1; t <= 4; t++) {
-        let g = await stato(); const I = g.infiltrato;
+      const giri = P < 7 ? 4 : 3;
+      for (let t = 1; t <= giri; t++) {
+        let g = await stato(); const spia = (i) => g.infiltrati.includes(i);
         const r = g.round[t - 1], domande = new Set();
         await passa('mossa', async (i) => {
           assert(await p.locator('#app [data-act="fatto"]').isDisabled(), 'si può proseguire senza scegliere');
-          if (i !== r.fermo) await campo('mossa', i < t - 1 ? 'tocca' : 'onesto');
-          await campo('pedina', (i + t % 3 + 1) % 4);
+          if (!r.fermi.includes(i)) await campo('mossa', i < (t - 1) * P / 4 ? 'tocca' : 'onesto');
+          await campo('pedina', (i + t % 3 + 1) % P);
           assert(await p.locator('#app [data-act="fatto"]').isDisabled());
-          domande.add((await p.locator('#app [data-campo]').count()) - (i !== r.fermo ? 2 : 0));
-          await campo('terza', (i + 1) % 4);
+          domande.add((await p.locator('#app [data-campo]').count()) - (r.fermi.includes(i) ? 0 : 2));
+          const bersaglio = T().map((x) => (i + 1 + x) % P).find((x) => x !== i && !(spia(i) && spia(x)));
+          await campo('terza', bersaglio);
         });
         assert.equal(domande.size, 1, 'l’infiltrato ha un numero di scelte diverso dai ladri');
-        await controlla('esito-colpo');
+        await controlla('esito-colpo' + coda);
         g = await stato(); const pubblico = await p.textContent('#app');
-        assert(pubblico.includes(g.round[t - 1].manca ? 'Manca qualcosa' : 'Il bottino è intero') && !/\b(uno solo|in due|in tre|due|quattro)\b/i.test(pubblico), pubblico);
+        assert(pubblico.includes(g.round[t - 1].manca ? 'Manca qualcosa' : 'Il bottino è intero') && !/\b(uno solo|in due|in tre|due|quattro|cinque)\b/i.test(pubblico), pubblico);
         await act('soffiate');
         await passa('soffiata', async (i) => {
-          const x = g.round[t - 1], va = i !== x.fermo;
+          const x = g.round[t - 1], va = !x.fermi.includes(i);
           assert.equal((await p.textContent('#app')).includes('Che cosa sai del colpo'), va && x.manca > 0);
-          if (va && x.manca && i !== I) await controlla(`colpo-visto-${x.mosse[i]}-${x.manca}`);
+          if (va && x.manca && !spia(i)) await controlla(`colpo-visto-${x.mosse[i]}-${x.manca}${coda}`);
         });
-        await controlla('duello'); await act('duelloAvanti'); await act('via'); await controlla('duello-tempo');
+        await controlla('duello' + coda); await act('duelloAvanti'); await act('via'); await controlla('duello-tempo');
         await act('duelloAvanti'); await act('duelloAvanti');
         g = await stato(); const d = g.round[t - 1].duello;
-        for (const j of [0, 1, 2, 3].filter((i) => !d.includes(i))) await campo('crede' + j, d[t % 2]);
-        await controlla('giudizio'); await act('giudizio');
+        if (P > 5) await campo('mani', t % 2 ? P - 2 : 1);
+        else for (const j of T().filter((i) => !d.includes(i))) await campo('crede' + j, d[t % 2]);
+        await controlla('giudizio' + coda); await act('giudizio');
         await act('via'); await act('piu'); await controlla('dibattito');
-        const [m, s] = (await p.textContent('#tempo')).split(':').map(Number); assert(m * 60 + s > 290, 'il minuto in più non si è aggiunto');
+        const [m, s] = (await p.textContent('#tempo')).split(':').map(Number); assert(m * 60 + s > (P < 6 ? 290 : P < 9 ? 350 : 410), 'il minuto in più non si è aggiunto');
         // una partita interrotta riprende allo stesso punto, con il tempo che continua
         await p.reload(); await act('riprendi'); assert.equal((await stato()).fase, 'dibattito');
         await act('alVoto');
-        await passa('voto', (i) => campo('voto', t === 1 ? (i + 1) % 4 : i === 0 ? 1 : 0));
-        await controlla('esito-voto');
-        await tocca('#app [data-act="registro"]'); await controlla('registro'); await tocca('.modal [data-act="chiudi"]');
+        await passa('voto', (i) => campo('voto', t === 1 ? (i + 1) % P : P > 7 && i % 2 ? (i === 1 ? 0 : 1) : i === 0 ? 1 : 0));
+        await controlla('esito-voto' + coda);
+        assert.equal((await stato()).round[t - 1].fermati.length, t === 1 ? ((await stato()).round[0].ombra == null ? 0 : 1) : P > 7 ? 2 : 1);
+        await tocca('#app [data-act="registro"]'); await controlla('registro' + coda); await tocca('.modal [data-act="chiudi"]');
         await act('dopoVoto');
       }
-      for (let i = 0; i < 4; i++) { if (!i) await controlla('arringa'); await act('arringa'); }
-      const I = (await stato()).infiltrato;
-      await passa('voto-finale', (i) => campo('voto', i !== I && (catturato || i !== (I + 1) % 4) ? I : (I + 2) % 4 === i ? (I + 3) % 4 : (I + 2) % 4));
+      for (const i of T()) { if (!i) await controlla('arringa' + coda); await act('arringa'); }
+      const inf = (await stato()).infiltrati;
+      await passa('voto-finale', async (i) => {
+        const altri = T().filter((x) => x !== i), innocenti = altri.filter((x) => !inf.includes(x));
+        const scelti = catturato && !inf.includes(i) ? inf : [...innocenti, ...altri.filter((x) => inf.includes(x))].slice(0, K);
+        for (const x of scelti) { assert(await p.locator('#app [data-act="fatto"]').isDisabled()); await tocca(`[data-act="segna"][data-v="${x}"]`); }
+      });
       const g = await stato();
-      assert.equal(g.fase, 'esito'); assert.equal(g.esito.preso, catturato);
-      assert(await p.locator('.stamp', { hasText: catturato ? 'INCASTRATO' : 'FUGA RIUSCITA' }).count());
+      assert.equal(g.fase, 'esito', nome + coda); assert.equal(g.esito.preso, catturato);
+      assert(await p.locator('.stamp', { hasText: catturato ? /INCASTRAT[OI]/ : 'FUGA RIUSCITA' }).count());
       assert.equal(await p.locator('#app h1 b').count(), 0, 'un nome è stato letto come HTML');
-      await controlla(catturato ? 'esito-preso' : 'esito-fuga'); partite++;
+      await controlla((catturato ? 'esito-preso' : 'esito-fuga') + coda); partite++;
     }
     // offline: pagina, caratteri e gioco devono aprirsi senza rete
     await p.evaluate(() => navigator.serviceWorker.ready); await p.reload();
@@ -116,5 +136,5 @@ const NOMI = ['Massimiliano', 'Anna', '<b>Lu</b>', "D'Angelo"];
     assert.deepEqual(errori, [], nome); await ctx.close();
   }));
   await browser.close(); server.close();
-  console.log(`browser: ${partite} partite complete su ${Object.keys(SCHERMI).length} schermi, offline compreso, nessun errore in console`);
+  console.log(`browser: ${partite} partite complete su ${solo || Object.keys(SCHERMI).length + ' schermi'}, offline compreso, nessun errore in console`);
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -1,70 +1,99 @@
-/* Gioca migliaia di partite a caso e controlla che le regole non si contraddicano mai.
+/* Gioca migliaia di partite a caso, con ogni numero di giocatori e di infiltrati, e controlla che le regole non si contraddicano mai.
    Uso: node tests/motore.test.js */
 'use strict';
-const assert = require('assert');
+const assert = require('assert'), fs = require('fs');
 const M = require('../motore.js');
 let seme = 1;
 const rnd = () => { seme = (seme * 48271) % 2147483647; return seme / 2147483647; };
 const caso = (a) => a[Math.floor(rnd() * a.length)];
-const N = 20000, visto = {};
-let presi = 0;
-for (let n = 0; n < N; n++) {
-  const g = M.nuova(['A', 'B', 'C', 'D'], rnd), I = g.infiltrato;
+const OGNI = 3000, NOMI = [...'ABCDEFGHIJ'];
+let partite = 0, tavoli = 0;
+
+function partita(p, k, visto) {
+  const g = M.nuova(NOMI.slice(0, p), k, rnd), x = M.R(g), T = M.tutti(g), L = M.ladri(g), spia = (i) => M.spia(g, i);
+  assert.equal(new Set(g.infiltrati).size, k); assert.equal(L.length, p - k);
+  assert.deepEqual(g.mazzette, T.map((i) => (spia(i) ? 0 : 2)));
   M.nuovoRound(g);
-  assert.deepEqual(g.mazzette, M.TUTTI.map((i) => (i === I ? 0 : 2)));
-  for (let t = 1; t <= M.ROUND; t++) {
-    const r = M.ora(g);
+  for (let t = 1; t <= x.round; t++) {
+    const r = M.ora(g), al = M.alColpo(g, r);
     assert.equal(g.turno, t);
-    assert.equal(r.fermo, t > 1 ? g.round[t - 2].fermato : null);
-    assert.equal(M.alColpo(r).length, r.fermo == null ? 4 : 3);
-    const prima = g.mazzette.slice();
-    for (const i of M.TUTTI) M.mossa(g, i, { mossa: M.inColpo(r, i) ? caso(['onesto', 'tocca']) : undefined, pedina: caso(M.altri(i)), falsa: i === I && rnd() < .6 ? caso(M.altri(i)) : null }, rnd);
-    assert(g.falsi >= 0 && g.mazzette[I] === 0);
-    assert.equal(r.manca, Object.values(r.mosse).filter((x) => x === 'tocca').length);
-    const rubano = Object.values(r.mosse).filter((x) => x === 'tocca').length;
-    for (const i of M.altri(I)) {
-      const m = r.mosse[i], preso = !m ? 0 : rubano === 0 ? 1 : m === 'onesto' ? 0 : rubano === 1 ? 4 : rubano === 2 ? 2 : 0;
+    assert.deepEqual(r.fermi, t > 1 ? g.round[t - 2].fermati : []);
+    assert.equal(al.length, p - r.fermi.length); assert(r.fermi.length <= x.fermi);
+    const prima = g.mazzette.slice(), avidi = rnd();
+    for (const i of T) M.mossa(g, i, { mossa: M.inColpo(r, i) ? (rnd() < avidi ? 'tocca' : 'onesto') : undefined, pedina: caso(M.altri(g, i)), falsa: spia(i) && rnd() < .6 ? caso(M.altri(g, i)) : null }, rnd);
+    const rubano = Object.values(r.mosse).filter((m) => m === 'tocca').length;
+    assert.equal(r.manca, rubano); assert(g.falsi.every((f) => f >= 0));
+    for (const i of T) {
+      const m = r.mosse[i], preso = !m || spia(i) ? 0 : rubano === 0 ? 1 : m === 'onesto' || rubano > p / 2 ? 0 : Math.floor(p / rubano);
       assert.equal(g.mazzette[i], prima[i] + preso);
     }
-    assert.equal(new Set(r.duello).size, 2); assert(!r.duello.includes(r.fermo));
-    for (const i of M.TUTTI) {
+    assert.equal(new Set(r.duello).size, 2); assert(!r.duello.some((i) => r.fermi.includes(i)));
+    for (const i of T) {
       const s = r.soffiate[i]; visto[s.tipo + (s.falsa ? '-falsa' : '')] = 1;
-      assert.equal(s.falsa, r.falsata === i);
-      if (s.tipo === 'voce') { assert.equal(s.coppia.includes(I), !s.falsa); assert(!s.coppia.includes(i)); assert.equal(new Set(s.coppia).size, 2); }
-      if (s.tipo === 'mani') { assert.equal(s.sporche === (r.mosse[s.su] === 'tocca'), !s.falsa); assert(r.manca && s.su !== r.fermo);
-        // chi legge non deve poterla smentire con ciò che sa: deve esistere una combinazione di mosse compatibile
-        const al = M.alColpo(r), cop = al.filter((k) => k !== i), io = r.mosse[i];
-        const ok = [...Array(2 ** cop.length).keys()].some((b) => { const n = cop.filter((_, k) => b >> k & 1).length + (io === 'tocca'); return !!(b >> cop.indexOf(s.su) & 1) === s.sporche && n > 0 && (io !== 'tocca' || M.premio(n) === M.premio(rubano)); });
-        assert(ok || i === I, 'soffiata impossibile'); }
+      assert.equal(s.falsa, Object.values(r.falsate).includes(i)); assert(!(s.falsa && spia(i)));
+      if (s.lista) {
+        assert.equal(new Set(s.lista).size, x.nomiVoce); assert(!s.lista.includes(i) && s.lista.every((q) => T.includes(q)));
+        assert.equal(s.lista.filter(spia).length, s.tipo === 'voce' && !s.falsa ? 1 : 0);
+      }
+      if (s.tipo === 'mani') {
+        assert.equal(s.sporche === (r.mosse[s.su] === 'tocca'), !s.falsa); assert(rubano && !r.fermi.includes(s.su));
+        // chi legge non deve poterla smentire con ciò che sa: serve almeno una combinazione compatibile
+        const io = r.mosse[i] === 'tocca', liberi = al.filter((q) => q !== i && q !== s.su).length;
+        const ok = [...Array(liberi + 1).keys()].some((j) => { const n = j + io + s.sporche; return n > 0 && (!io || M.premio(p, n) === M.premio(p, rubano)); });
+        assert(ok || spia(i), 'soffiata impossibile');
+      }
       if (s.tipo === 'voto') {
-        const p = g.round[t - 2]; assert.equal(s.nome === p.voti[s.su], !s.falsa);
-        assert(M.altri(i).some((k) => p.voti[k] === s.nome));
+        const v = g.round[t - 2].voti; assert.equal(s.nome === v[s.su], !s.falsa); assert.notEqual(s.nome, s.su);
+        assert(M.altri(g, i).some((q) => v[q] === s.nome));
       }
       if (s.tipo === 'pedina') { assert.equal(s.nome === r.pedina[s.su], !s.falsa); assert.notEqual(s.nome, s.su); }
     }
-    for (const j of M.giudici(r)) M.credi(g, j, caso(r.duello));
-    M.chiudiDuello(g);
+    const gi = M.giudici(g, r); assert.equal(gi.length, p - 2);
+    if (x.alzata) M.chiudiDuello(g, Math.floor(rnd() * (gi.length + 1)));
+    else { for (const j of gi) M.credi(g, j, caso(r.duello)); M.chiudiDuello(g); }
+    assert.equal(r.ombra == null, r.giudizio[0] === r.giudizio[1]);
     g.passo = 0;
-    for (const i of M.TUTTI) M.vota(g, i, caso(M.altri(i)), rnd);
-    if (r.fermato != null) { assert.equal(g.mazzette[r.fermato], 0); assert(r.pagina); }
+    for (const i of T) M.vota(g, i, caso(M.altri(g, i)), rnd);
+    const c = M.conteggio(g, r);
+    for (const f of r.fermati) { assert.equal(g.mazzette[f], 0); assert(r.pagine[f]); assert(T.every((q) => r.fermati.includes(q) || c[q] < c[f])); }
+    if (T.filter((q) => c[q] === Math.max(...c)).length <= x.fermi) assert(r.fermati.length > 0);
     M.dopoVoto(g);
   }
   assert.equal(g.fase, 'arringhe');
-  for (const i of M.TUTTI) assert(g.voce[i] >= 2 && g.round.filter((r) => ['voce', 'copertura'].includes(r.soffiate[i].tipo)).length === 1);
+  const voci = T.filter((i) => g.round.filter((r) => ['voce', 'copertura'].includes(r.soffiate[i].tipo)).length === 1);
+  assert.equal(voci.length, x.voci + k);
   g.passo = 0;
-  for (const i of M.TUTTI) M.votaFinale(g, i, i !== I && rnd() < .7 ? I : caso(M.altri(i)));
-  assert.equal(g.esito.preso, M.altri(I).every((i) => g.votiFinali[i] === I));
-  assert.equal(g.esito.vincitori.includes(I), !g.esito.preso);
-  presi += g.esito.preso;
+  const bravi = rnd();
+  for (const i of T) {
+    const nomi = !spia(i) && rnd() < bravi ? g.infiltrati : M.altri(g, i).sort(() => rnd() - .5).slice(0, k);
+    M.votaFinale(g, i, nomi);
+  }
+  const presi = g.infiltrati.filter((q) => T.filter((i) => g.votiFinali[i].includes(q)).length >= x.voti).length;
+  assert.equal(g.esito.preso, presi >= x.daPrendere);
+  assert.equal(g.esito.vincitori.every(spia), !g.esito.preso); assert(g.esito.vincitori.length);
+  return g.esito.preso;
 }
-for (const k of ['voce', 'voce-falsa', 'mani', 'mani-falsa', 'voto', 'voto-falsa', 'pedina', 'pedina-falsa', 'copertura']) assert(visto[k], 'mai visto: ' + k);
-assert(presi > 0 && presi < N);
+for (let p = M.MIN; p <= M.MAX; p++) for (let k = 1; k <= M.maxInfiltrati(p); k++) {
+  const x = M.regole(p, k), visto = {}; let presi = 0;
+  assert(x.voti <= x.ladri && M.consigliati(p) <= M.maxInfiltrati(p) && x.nomiVoce < x.ladri);
+  for (let n = 0; n < OGNI; n++) presi += partita(p, k, visto);
+  for (const s of ['voce', 'voce-falsa', 'mani', 'mani-falsa', 'voto', 'voto-falsa', 'pedina', 'pedina-falsa', 'copertura']) assert(visto[s], `${p}/${k} mai visto: ${s}`);
+  assert(presi > 0 && presi < OGNI); partite += OGNI; tavoli++;
+}
+// in quattro le regole restano quelle scelte al tavolo
+assert.deepEqual([1, 2, 3, 4].map((n) => M.premio(4, n)), [4, 2, 0, 0]);
+{ const { round, fermi, voti, nomiVoce, voci, dibattito } = M.regole(4, 1); assert.deepEqual([round, fermi, voti, nomiVoce, voci, dibattito], [4, 1, 3, 2, 3, 240]); }
+assert.throws(() => M.nuova(['A', 'B', 'C'])); assert.throws(() => M.nuova(NOMI.slice(0, 5), 2));
+
 // sorteggio: equo alla prima partita, raramente ripetuto, mai tre volte di fila, legato al nome e non al posto
-const conta = (passati, nomi = ['A', 'B', 'C', 'D']) => { const c = [0, 0, 0, 0]; for (let i = 0; i < 40000; i++) c[M.nuova(nomi, rnd, passati).infiltrato]++; return c.map((x) => x / 40000); };
+const conta = (passati, nomi = NOMI.slice(0, 4), k = 1) => { const c = nomi.map(() => 0); for (let i = 0; i < 40000; i++) for (const j of M.nuova(nomi, k, rnd, passati).infiltrati) c[j]++; return c.map((x) => x / 40000); };
 const vicino = (c, atteso) => c.forEach((x, i) => assert(Math.abs(x - atteso[i]) < .015, `sorteggio ${c} invece di ${atteso}`));
 vicino(conta([]), [.25, .25, .25, .25]);
-vicino(conta(['c']), [.3, .3, .1, .3]);
-vicino(conta(['C'], ['C', 'A', 'B', 'D']), [.1, .3, .3, .3]);
-vicino(conta(['C', 'C']), [1 / 3, 1 / 3, 0, 1 / 3]);
-assert.equal(require('fs').readFileSync(__dirname + '/../sw.js', 'utf8').match(/solveit-v(\d+)/)[1], require('fs').readFileSync(__dirname + '/../gioco.js', 'utf8').match(/VERSIONE = (\d+)/)[1], 'versione diversa tra sw.js e gioco.js');
-console.log(`motore: ${N} partite a caso, nessuna contraddizione`);
+vicino(conta([['c']]), [.3, .3, .1, .3]);
+vicino(conta(['C']), [.3, .3, .1, .3]); // formato salvato fino alla versione 8
+vicino(conta([['C']], ['C', 'A', 'B', 'D']), [.1, .3, .3, .3]);
+vicino(conta([['C'], ['C']]), [1 / 3, 1 / 3, 0, 1 / 3]);
+vicino(conta([], NOMI, 3), NOMI.map(() => .3));
+const numero = (f, re) => fs.readFileSync(`${__dirname}/../${f}`, 'utf8').match(re)[1];
+assert.equal(numero('sw.js', /solveit-v(\d+)/), numero('gioco.js', /VERSIONE = (\d+)/), 'versione diversa tra sw.js e gioco.js');
+console.log(`motore: ${partite} partite a caso su ${tavoli} tavoli diversi, nessuna contraddizione`);
