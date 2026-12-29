@@ -79,39 +79,42 @@ const TAVOLI = { 'iphone-se': [[4, 1, true], [10, 3, false], [6, 2, true]], ipho
       for (let t = 1; t <= giri; t++) {
         let g = await stato(); const spia = (i) => g.infiltrati.includes(i);
         const r = g.round[t - 1], domande = new Set();
-        await passa('mossa', async (i) => {
-          assert.equal((await p.textContent('#app')).includes(`«${r.parola}»`), spia(i), 'la parola in codice la vedono solo gli infiltrati');
-          assert(await p.locator('#app [data-act="fatto"]').isDisabled(), 'si può proseguire senza scegliere');
+        await passa('soffiata', async (i) => {
+          assert.equal(/deve votare|Devi votare/.test(await p.textContent('#app')), spia(i), 'l’ordine lo vedono solo gli infiltrati');
+          assert(await p.locator('#app [data-act="chiedi"]').isDisabled(), 'si può proseguire senza scegliere');
           if (!r.fermi.includes(i)) await campo('mossa', i < (t - 1) * P / 4 ? 'tocca' : 'onesto');
           await campo('pedina', (i + t % 3 + 1) % P);
-          assert(await p.locator('#app [data-act="fatto"]').isDisabled());
+          assert(await p.locator('#app [data-act="chiedi"]').isDisabled());
           domande.add((await p.locator('#app [data-campo]').count()) - (r.fermi.includes(i) ? 0 : 2));
           const bersaglio = T().map((x) => (i + 1 + x) % P).find((x) => x !== i && !(spia(i) && spia(x)));
           await campo('terza', bersaglio);
+          await controlla(`mossa${spia(i) ? '-infiltrato' : ''}${coda}`);
+          await act('chiedi'); assert.equal(await p.locator('#app .soffiata').count(), 1);
+          if (!i) { // a metà: la soffiata si copre e si rilegge, la mossa non si rifà
+            const letta = await p.textContent('#app .soffiata');
+            await p.reload(); await act('riprendi'); assert.equal(await p.locator('#app .soffiata').count(), 0);
+            await act('scopri'); assert.equal(await p.textContent('#app .soffiata'), letta); assert.equal(await p.locator('[data-campo]').count(), 0);
+          }
         });
         assert.equal(domande.size, 1, 'l’infiltrato ha un numero di scelte diverso dai ladri');
         await controlla('esito-colpo' + coda);
         g = await stato(); const pubblico = await p.textContent('#app');
-        assert(pubblico.includes(g.round[t - 1].manca ? 'Manca qualcosa' : 'Il bottino è intero') && !pubblico.includes(r.parola) && !/\b(uno solo|in due|in tre|due|quattro|cinque)\b/i.test(pubblico), pubblico);
-        await act('soffiate');
-        assert((await stato()).t.fine > Date.now(), 'il dibattito non parte con le soffiate');
-        await passa('soffiata', async (i) => {
-          assert.equal((await p.textContent('#app')).includes(`«${r.parola}»`), spia(i));
-          const x = g.round[t - 1], va = !x.fermi.includes(i);
-          assert.equal((await p.textContent('#app')).includes('Che cosa sai del colpo'), va && x.manca > 0);
-          if (va && x.manca && !spia(i)) await controlla(`colpo-visto-${x.mosse[i]}-${x.manca}${coda}`);
-        });
+        assert(pubblico.includes(g.round[t - 1].manca ? 'Manca qualcosa' : 'Il bottino è intero') && !/votare/.test(pubblico) && !/\b(uno solo|in due|in tre|due|quattro|cinque)\b/i.test(pubblico), pubblico);
+        await act('soffiate'); await act('via');
         await act('piu'); await controlla('dibattito');
-        const [m, s] = (await p.textContent('#tempo')).split(':').map(Number); assert(m * 60 + s > (P < 6 ? 320 : P < 9 ? 370 : 430), 'il minuto in più non si è aggiunto');
+        const [m, s] = (await p.textContent('#tempo')).split(':').map(Number); assert(m * 60 + s > (P < 6 ? 290 : P < 9 ? 350 : 410), 'il minuto in più non si è aggiunto');
         // una partita interrotta riprende allo stesso punto, con il tempo che continua
         await p.reload(); await act('riprendi'); assert.equal((await stato()).fase, 'dibattito');
-        await act('svela'); assert((await p.textContent('h1')).toLowerCase().includes(r.parola)); assert(await p.locator('#app [data-act="parola"]').isDisabled());
-        await campo('detta', t % 2 ? 'no' : 'si'); await controlla('parola' + coda); await act('parola');
-        const vanno = t === 1 ? [] : P > 7 ? [0, 1] : [t % P];
-        for (const x of vanno) await tocca(`[data-act="segna"][data-v="${x}"]`);
-        assert.equal((await p.textContent('#app')).includes('è di sicuro un ladro'), t % 2 === 1);
-        await controlla('voto' + coda); await act('ferma'); await controlla('esito-voto' + coda);
-        assert.deepEqual((await stato()).round[t - 1].fermati, vanno);
+        await act('alVoto');
+        await passa('voto', async (i) => {
+          const x = g.round[t - 1], va = !x.fermi.includes(i), testo = await p.textContent('#app');
+          assert.equal(testo.includes('Che cosa sai del colpo'), va && x.manca > 0); assert.equal(testo.includes('L’ordine della questura'), spia(i));
+          await campo('voto', t === 1 ? (i + 1) % P : P > 7 && i % 2 ? (i === 1 ? 0 : 1) : i === 0 ? 1 : 0);
+        });
+        await controlla('esito-voto' + coda);
+        const dopo = (await stato()).round[t - 1], svelato = await p.textContent('#app');
+        assert.equal(dopo.fermati.length, t === 1 ? 0 : P > 7 ? 2 : 1);
+        assert(svelato.includes('L’ordine era votare')); assert.equal(svelato.includes('è di sicuro un ladro'), dopo.scagionato != null);
         await tocca('#app [data-act="registro"]'); await controlla('registro' + coda); await tocca('.modal [data-act="chiudi"]');
         await act('dopoVoto');
       }

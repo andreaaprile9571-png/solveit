@@ -3,11 +3,6 @@
 'use strict';
 const Motore = (() => {
   const MIN = 4, MAX = 10, PARTENZA = 2;
-  /* Parole in codice: comuni, ma non così tanto da uscire a ogni frase. */
-  const PAROLE = ['fiducia', 'coincidenza', 'strano', 'logica', 'tranquillo', 'ieri', 'scommessa', 'onestamente', 'matematica', 'silenzio', 'memoria', 'furbo',
-    'calma', 'istinto', 'teatro', 'amico', 'promessa', 'fretta', 'paura', 'sbaglio', 'sguardo', 'storia', 'esempio', 'domanda',
-    'assurdo', 'famiglia', 'rischio', 'pazienza', 'errore', 'evidente', 'innocente', 'confusione', 'vecchio', 'destino', 'dettaglio', 'ragione',
-    'nervoso', 'sincero', 'fortuna', 'trappola', 'alleanza', 'ridere', 'convinto', 'domani', 'segreto', 'piano', 'vergogna', 'scusa'];
   const maxInfiltrati = (p) => Math.floor(p / 3);
   const consigliati = (p) => (p < 7 ? 1 : p < 10 ? 2 : 3);
   /* Tutto ciò che cambia con il numero di giocatori (p) e di infiltrati (k) sta qui. */
@@ -21,10 +16,9 @@ const Motore = (() => {
       daPrendere: Math.min(k, 2),
       nomiVoce: Math.max(2, Math.floor(p / (2 * k))),         // quanti nomi ci sono in una «voce»
       voci: Math.min(ladri, 4),                               // quanti ladri ricevono una «voce»
-      dibattito: p < 6 ? 300 : p < 9 ? 360 : 420,             // comprende il giro delle soffiate
-      arringa: p < 6 ? 60 : 30
+      dibattito: p < 6 ? 240 : p < 9 ? 300 : 360, arringa: p < 6 ? 60 : 30
     };
-    r.minuti = 5 * Math.round(((p * .25 + 1.5 + r.dibattito / 60) * r.round + p * (r.arringa / 60 + .25) + 2) / 5);
+    r.minuti = 5 * Math.round(((p * .5 + 1.5 + r.dibattito / 60) * r.round + p * (r.arringa / 60 + .25) + 2) / 5);
     return r;
   }
   /* Il bottino vale una mazzetta per giocatore: chi ruba se lo divide, arrotondando per difetto, se sono al massimo metà del tavolo. */
@@ -62,9 +56,15 @@ const Motore = (() => {
     // il round in cui ciascuno riceve la voce sugli infiltrati, dal secondo in poi (0 = mai)
     const conVoce = mescola(ladri(g), rnd).slice(0, x.voci).concat(g.infiltrati);
     g.voce = tutti(g).map((i) => (conVoce.includes(i) ? 2 + Math.floor(rnd() * (x.round - 1)) : 0));
-    // a ogni round una parola, e un infiltrato che deve dirla: a rotazione, così prima o poi si espongono tutti
-    const giro = mescola(g.infiltrati, rnd);
-    g.parole = mescola(PAROLE, rnd).slice(0, x.round).map((parola, t) => ({ parola, chi: giro[t % k] }));
+    // la notte prima del colpo: chi è stato visto vicino alla questura. Agli infiltrati capita più spesso, ma non è una prova
+    g.visti = tutti(g).filter((i) => rnd() < (spia(g, i) ? 2 : 1) / 3);
+    /* Gli ordini della questura, uno per round: almeno un infiltrato deve votare quella persona. Può essere anche un infiltrato,
+       altrimenti l'ordine svelato la scagionerebbe. Per lo stesso motivo, a un infiltrato solo si danno due nomi. */
+    g.ordini = [];
+    while (g.ordini.length < x.round) {
+      const o = ordina(mescola(tutti(g), rnd).slice(0, k === 1 ? 2 : 1));
+      if (!g.ordini.some((y) => String(y) === String(o))) g.ordini.push(o);
+    }
     return g;
   }
   const ora = (g) => g.round[g.round.length - 1];
@@ -72,32 +72,38 @@ const Motore = (() => {
   function nuovoRound(g) {
     g.turno++;
     g.round.push({ fermi: g.fermi, mosse: {}, pedina: {}, sospetti: {}, falsate: {}, manca: 0, soffiate: {},
-      parola: g.parole[g.turno - 1].parola, agente: g.parole[g.turno - 1].chi, detta: null, scagionato: null, fermati: null, pagine: {} });
+      ordine: g.ordini[g.turno - 1], obbedito: null, scagionato: null, voti: {}, fermati: null, pagine: {} });
     g.fase = 'colpo'; g.passo = 0; g.t = null;
   }
   // al colpo vanno tutti, tranne chi è in fermo
   const inColpo = (r, i) => !r.fermi.includes(i);
   const alColpo = (g, r) => tutti(g).filter((i) => inColpo(r, i));
 
-  // mossa: 'onesto' o 'tocca' (il ladro intasca, l'infiltrato sabota); solo per chi va al colpo
+  /* Chi ha il telefono fa la sua mossa e riceve subito la soffiata; poi, letta la soffiata, si passa avanti.
+     La falsificazione vale dal round dopo: in questo il bersaglio può avere già letto.
+     mossa: 'onesto' o 'tocca' (il ladro intasca, l'infiltrato sabota); solo per chi va al colpo */
   function mossa(g, i, { mossa: m, pedina, falsa, sospetto = null }, rnd = Math.random) {
-    const r = ora(g), n = g.nomi.length;
-    if (i !== g.passo) throw Error('non è il suo turno');
+    const r = ora(g);
+    if (i !== g.passo || r.soffiate[i]) throw Error('non è il suo turno');
     if (inColpo(r, i) && m !== 'onesto' && m !== 'tocca') throw Error('mossa mancante');
     if (!altri(g, i).includes(pedina)) throw Error('pedinato non valido');
     if (inColpo(r, i)) r.mosse[i] = m;
     r.pedina[i] = pedina;
     if (!spia(g, i)) { if (sospetto !== i) r.sospetti[i] = sospetto; }
-    else if (falsa != null && !spia(g, falsa) && g.falsi[i] > 0) {
+    else if (falsa != null && g.turno < R(g).round && !spia(g, falsa) && g.falsi[i] > 0) {
       // due infiltrati sulla stessa soffiata: se ne spende una sola
       if (!Object.values(r.falsate).includes(falsa)) g.falsi[i]--;
       r.falsate[i] = falsa;
     }
-    if (++g.passo === n) chiudiColpo(g, rnd);
+    r.soffiate[i] = soffiata(g, i, rnd);
+  }
+  function letta(g) {
+    if (!ora(g).soffiate[g.passo]) throw Error('manca la mossa');
+    if (++g.passo === g.nomi.length) chiudiColpo(g);
   }
   /* Il sabotaggio di un infiltrato conta come un furto.
      r.manca, cioè quanti hanno rubato, non va mai mostrato al tavolo: pubblico è solo se manca qualcosa. */
-  function chiudiColpo(g, rnd) {
+  function chiudiColpo(g) {
     const r = ora(g), chi = alColpo(g, r);
     r.manca = chi.filter((i) => r.mosse[i] === 'tocca').length;
     for (const i of chi) {
@@ -105,7 +111,6 @@ const Motore = (() => {
       else if (!r.manca) g.mazzette[i] += 1;
       else if (r.mosse[i] === 'tocca') g.mazzette[i] += premio(g.nomi.length, r.manca);
     }
-    for (const i of tutti(g)) r.soffiate[i] = soffiata(g, i, rnd);
     g.fase = 'esitoColpo'; g.passo = 0;
   }
   // Chi ha rubato capisce dalle proprie mazzette in quanti potevano essere.
@@ -117,44 +122,59 @@ const Motore = (() => {
     return Math.max(...n) === 1 || Math.min(...n) === alColpo(g, r).length;
   }
 
-  /* Una soffiata falsa non deve mai essere smentita da ciò che chi la legge sa già (se manca qualcosa,
+  /* La soffiata arriva a colpo ancora in corso: parla dei round precedenti, e nel primo della notte prima.
+     Una soffiata falsa non deve mai essere smentita da ciò che chi la legge sa già (il proprio voto, il conteggio dei voti,
      in quanti hanno rubato, le soffiate e le pagine già viste): altrimenti la falsificazione si scoprirebbe da sola. */
   function soffiata(g, chi, rnd) {
-    const r = ora(g), falsa = Object.values(r.falsate).includes(chi), x = r.pedina[chi], quanti = R(g).nomiVoce;
+    const x = ora(g).pedina[chi], quanti = R(g).nomiVoce, ultimo = g.round.length - 2, prec = g.round[ultimo];
+    if (!prec) return { tipo: 'notte', su: x, visto: g.visti.includes(x), falsa: false };
+    const falsa = Object.values(prec.falsate).includes(chi);
     if (g.voce[chi] === g.turno) {
       const innocenti = mescola(ladri(g).filter((i) => i !== chi), rnd);
       // all'infiltrato la voce arriva come copertura: nomi da poter raccontare
       if (spia(g, chi)) return { tipo: 'copertura', lista: ordina(innocenti.slice(0, quanti)), falsa: false };
       return { tipo: 'voce', lista: ordina(falsa ? innocenti.slice(0, quanti) : [caso(g.infiltrati, rnd), ...innocenti.slice(0, quanti - 1)]), falsa };
     }
-    // che cosa ha fatto x in un colpo in cui mancava qualcosa: questo, oppure uno passato di cui chi legge non ha ancora avuto notizie
-    const utile = (q, t) => q.manca && inColpo(q, x) && !saGia(g, q, chi) && (q === r || !g.round.some((y) =>
-      (y.soffiate[chi] || {}).round === t || Object.values(y.pagine).some((p) => p.tipo === 'colpo' && p.round === t)));
-    const colpi = fila(g.round.length).filter((t) => utile(g.round[t], t));
+    const possibili = [];
+    // che cosa ha fatto x nell'ultimo colpo in cui mancava qualcosa e di cui chi legge non ha ancora avuto notizie
+    const colpi = fila(g.round.length - 1).filter((t) => {
+      const q = g.round[t];
+      return q.manca && inColpo(q, x) && !saGia(g, q, chi) && !g.round.some((y) =>
+        (y.soffiate[chi] || {}).round === t || Object.values(y.pagine).some((p) => p.tipo === 'colpo' && p.round === t));
+    });
     if (colpi.length) {
-      const t = colpi.includes(g.round.length - 1) ? g.round.length - 1 : caso(colpi, rnd), sporche = g.round[t].mosse[x] === 'tocca';
-      return { tipo: 'mani', su: x, round: t, sporche: falsa ? !sporche : sporche, falsa };
+      const t = Math.max(...colpi), sporche = g.round[t].mosse[x] === 'tocca';
+      possibili.push({ tipo: 'mani', su: x, round: t, sporche: falsa ? !sporche : sporche, falsa });
     }
-    const vero = r.pedina[x];
+    const finti = altri(g, x).filter((k) => k !== prec.voti[x] && altri(g, chi).some((i) => prec.voti[i] === k));
+    if (!falsa || finti.length) possibili.push({ tipo: 'voto', su: x, round: ultimo, nome: falsa ? caso(finti, rnd) : prec.voti[x], falsa });
+    // ogni tanto l'indizio debole esce anche vero: se comparisse solo da falso, si riconoscerebbe subito
+    if (possibili.length && rnd() < .8) return caso(possibili, rnd);
+    const vero = prec.pedina[x];
     return { tipo: 'pedina', su: x, nome: falsa ? caso(altri(g, x).filter((k) => k !== vero), rnd) : vero, falsa };
   }
 
-  /* La parola in codice si svela a tutti prima del voto. Se nessuno l'ha detta, l'infiltrato di turno non ha rischiato:
-     in cambio l'app garantisce che una persona è un ladro. */
-  function parola(g, detta, rnd = Math.random) {
-    const r = ora(g), gia = g.round.map((x) => x.scagionato);
-    r.detta = detta;
-    if (!detta) { const l = ladri(g).filter((i) => !gia.includes(i)); r.scagionato = l.length ? caso(l, rnd) : null; }
-    g.fase = 'voto'; g.passo = 0; g.t = null;
-  }
-  // il voto è pubblico, a dito: l'app riceve solo chi va in fermo
-  function ferma(g, chi, rnd = Math.random) {
+  function vota(g, i, su, rnd = Math.random) {
+    if (i !== g.passo || !altri(g, i).includes(su)) throw Error('voto non valido');
     const r = ora(g);
-    if (chi.length > R(g).fermi || new Set(chi).size !== chi.length || !chi.every((i) => tutti(g).includes(i))) throw Error('fermo non valido');
-    r.fermati = g.fermi = ordina(chi);
+    r.voti[i] = su;
+    if (++g.passo < g.nomi.length) return;
+    // i più votati, finché ci stanno: chi è in parità entra o resta fuori insieme agli altri
+    const c = conteggio(g, r);
+    r.fermati = [];
+    for (const soglia of [...new Set(c)].filter((x) => x).sort((x, y) => y - x)) {
+      const chi = tutti(g).filter((k) => c[k] >= soglia);
+      if (chi.length > R(g).fermi) break;
+      r.fermati = chi;
+    }
+    g.fermi = r.fermati;
     for (const k of r.fermati) { r.pagine[k] = pagina(g, k, rnd); g.mazzette[k] = 0; }
+    // l'ordine si svela a tutti; se nessun infiltrato ha obbedito, l'app garantisce che una persona è un ladro
+    r.obbedito = g.infiltrati.some((k) => r.ordine.includes(r.voti[k]));
+    if (!r.obbedito) { const gia = g.round.map((q) => q.scagionato), l = ladri(g).filter((k) => !gia.includes(k)); if (l.length) r.scagionato = caso(l, rnd); }
     g.fase = 'esitoVoto'; g.passo = 0;
   }
+  const conteggio = (g, r) => tutti(g).map((k) => tutti(g).filter((i) => r.voti[i] === k).length);
   function pagina(g, i, rnd) {
     const viste = g.round.map((r) => r.pagine[i]).filter((p) => p && p.tipo === 'colpo').map((p) => p.round);
     const colpi = fila(g.round.length).filter((k) => i in g.round[k].mosse && !viste.includes(k));
@@ -175,6 +195,6 @@ const Motore = (() => {
     g.esito = { preso, presi, contro, vincitori: preso ? ladri(g).filter((k) => g.mazzette[k] === max) : g.infiltrati };
     g.fase = 'esito'; g.passo = 0;
   }
-  return { PAROLE, MIN, MAX, maxInfiltrati, consigliati, regole, premio, R, tutti, altri, spia, ladri, nuova, ora, nuovoRound, inColpo, alColpo, quantiPossibili, mossa, parola, ferma, dopoVoto, votaFinale };
+  return { MIN, MAX, maxInfiltrati, consigliati, regole, premio, R, tutti, altri, spia, ladri, nuova, ora, nuovoRound, inColpo, alColpo, quantiPossibili, mossa, letta, vota, conteggio, dopoVoto, votaFinale };
 })();
 if (typeof module !== 'undefined') module.exports = Motore;

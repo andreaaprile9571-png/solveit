@@ -1,6 +1,6 @@
 # SolveIt · Il quarto uomo
 
-Un gioco di accuse, alleanze e bugie per **4-10 giocatori** allo stesso tavolo, con un solo telefono o tablet che passa di mano in mano. Da 35 a 45 minuti, secondo quanti siete (stima).
+Un gioco di accuse, alleanze e bugie per **4-10 giocatori** allo stesso tavolo, con un solo telefono o tablet che passa di mano in mano. Da 35 a 50 minuti, secondo quanti siete (stima).
 
 Siete una banda di ladri e uno o più di voi sono infiltrati della polizia. Nessuno viene eliminato, e anche i ladri hanno i loro motivi per mentire.
 
@@ -14,18 +14,19 @@ All'inizio si sceglie quanti si è e quanti sono gli infiltrati; le regole si ad
 
 | Giocatori | Infiltrati (consigliati) | Round | In fermo a ogni voto | Dibattito | Arringa |
 |---|---|---|---|---|---|
-| 4 | 1 | 4 | 1 | 5 min | 60 s |
-| 5 | 1 | 4 | 1 | 5 min | 60 s |
-| 6 | 1-2 (1) | 4 | 1 | 6 min | 30 s |
-| 7 | 1-2 (2) | 4 | 1 | 6 min | 30 s |
-| 8 | 1-2 (2) | 4 | fino a 2 | 6 min | 30 s |
-| 9 | 1-3 (2) | 3 | fino a 2 | 7 min | 30 s |
-| 10 | 1-3 (3) | 3 | fino a 2 | 7 min | 30 s |
+| 4 | 1 | 4 | 1 | 4 min | 60 s |
+| 5 | 1 | 4 | 1 | 4 min | 60 s |
+| 6 | 1-2 (1) | 4 | 1 | 5 min | 30 s |
+| 7 | 1-2 (2) | 4 | 1 | 5 min | 30 s |
+| 8 | 1-2 (2) | 4 | fino a 2 | 5 min | 30 s |
+| 9 | 1-3 (2) | 3 | fino a 2 | 6 min | 30 s |
+| 10 | 1-3 (3) | 3 | fino a 2 | 6 min | 30 s |
 
 1. **Il colpo.** Ci vanno tutti, tranne chi è in fermo. In segreto ognuno è onesto o ruba (per l'infiltrato, rubare è sabotare). Il tavolo sa solo se manca qualcosa, mai chi o quanti.
-2. **Il dibattito e le soffiate.** Il tempo parte subito e il telefono gira mentre si discute: ognuno legge qualcosa che vede solo lui, sulla persona scelta durante il colpo. L'infiltrato può falsificare la soffiata di un altro: ha una falsificazione, più una per ogni sabotaggio. Ai ladri il telefono chiede invece di chi sospettano: serve al finale, e a dare a tutti lo stesso numero di tocchi.
-3. **La parola in codice.** A ogni round un infiltrato, a rotazione, deve dire una parola comune durante il dibattito. La conoscono solo gli infiltrati. Alla fine l'app la svela a tutti e chiede se qualcuno l'ha detta: se non l'ha detta nessuno, rivela il nome di un ladro sicuro.
-4. **Il voto.** Pubblico, puntando il dito tutti insieme; nell'app si segna solo chi va in fermo: salta il colpo successivo, perde le mazzette e scopre una pagina del suo fascicolo. Chi è in parità per l'ultimo posto resta fuori.
+2. **La soffiata.** Nello stesso passaggio di telefono ognuno chiede un'informazione su una persona e la legge subito. Parla dei round passati (nel primo, della notte prima). L'infiltrato può falsificare la *prossima* soffiata di un ladro: ha una falsificazione, più una per ogni sabotaggio. Ai ladri il telefono chiede invece di chi sospettano: serve al finale, e a dare a tutti lo stesso numero di tocchi.
+3. **Il dibattito.** Prolungabile.
+4. **Il voto segreto.** Chi ha più voti va in fermo: salta il colpo successivo, perde le mazzette e scopre una pagina del suo fascicolo. Chi è in parità per l'ultimo posto resta fuori.
+5. **L'ordine della questura.** A ogni round gli infiltrati ricevono un nome, che può anche essere uno dei loro: almeno uno deve votarlo. Un infiltrato solo riceve due nomi, di cui uno può essere il suo, e deve votarne uno. Dopo il voto l'ordine si svela a tutti. Se nessun infiltrato ha obbedito, l'app rivela il nome di un ladro sicuro.
 
 Alla fine un'arringa a testa e l'ultimo voto, in cui ognuno accusa tante persone quanti sono gli infiltrati. Un infiltrato è preso con tanti voti quanti ne fa più di metà dei ladri (in quattro giocatori, tutti e tre). Con uno o due infiltrati vanno presi tutti, con tre ne bastano due: se ci si riesce, vince il ladro con più mazzette (a pari merito, insieme); altrimenti vincono gli infiltrati.
 
@@ -48,8 +49,10 @@ Il sabotaggio dell'infiltrato conta come un furto. Chi ruba capisce dalle propri
 | Tipo | Che cosa dice | Quando |
 |---|---|---|
 | `voce` | C'è un infiltrato fra questi nomi (da 2 a 5) | Una volta, dal round 2 in poi, a quattro ladri al massimo |
-| `mani` | Se una persona ha rubato, in questo colpo o in uno passato | Mancava qualcosa e chi legge non lo sa già |
-| `pedina` | Su chi si è informata una persona | Negli altri casi |
+| `notte` | Se una persona è stata vista vicino alla questura (2 volte su 3 se è un infiltrato, 1 su 3 se è un ladro) | Round 1, sempre vera |
+| `mani` | Se una persona ha rubato in un colpo passato | Mancava qualcosa e chi legge non lo sa già |
+| `voto` | Chi ha votato una persona nell'ultimo voto segreto | Dal round 2 |
+| `pedina` | Su chi si è informata una persona nel round scorso | Dal round 2, una volta su cinque o quando non c'è altro |
 | `copertura` | Nomi da raccontare, al posto della `voce` | Solo agli infiltrati |
 
 Una soffiata falsa non contraddice mai ciò che chi la legge sa già con certezza.
@@ -65,7 +68,7 @@ Una soffiata falsa non contraddice mai ciò che chi la legge sa già con certezz
 | `tests/` | Le prove automatiche |
 | `archivio.html`, `app.js`, `indagine.js`, `data/indagini.json` | Le 70 indagini precedenti: conservate, non collegate dalla home e non più sviluppate |
 
-La partita è salvata in `localStorage` alla chiave `solveit.banda`: `nomi`, `infiltrati`, `turno`, `fase`, `mazzette`, `falsi`, `parole` (la parola di ogni round e chi deve dirla) e un elemento per round in `round`. I giocatori sono indici da 0, nell'ordine in cui siedono.
+La partita è salvata in `localStorage` alla chiave `solveit.banda`: `nomi`, `infiltrati`, `turno`, `fase`, `mazzette`, `falsi`, `ordini` (i nomi da votare, round per round), `visti` (chi è stato visto vicino alla questura) e un elemento per round in `round`. I giocatori sono indici da 0, nell'ordine in cui siedono.
 
 ## Prove
 
