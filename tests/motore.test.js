@@ -13,6 +13,8 @@ function partita(p, k, visto) {
   const g = M.nuova(NOMI.slice(0, p), k, rnd), x = M.R(g), T = M.tutti(g), L = M.ladri(g), spia = (i) => M.spia(g, i);
   assert.equal(new Set(g.infiltrati).size, k); assert.equal(L.length, p - k);
   assert.deepEqual(g.mazzette, T.map((i) => (spia(i) ? 0 : 2)));
+  assert.equal(new Set(g.parole.map((q) => q.parola)).size, x.round);
+  assert.deepEqual([...new Set(g.parole.map((q) => q.chi))].sort(), g.infiltrati.slice().sort(), 'un infiltrato non si espone mai');
   M.nuovoRound(g);
   for (let t = 1; t <= x.round; t++) {
     const r = M.ora(g), al = M.alColpo(g, r);
@@ -27,7 +29,6 @@ function partita(p, k, visto) {
       const m = r.mosse[i], preso = !m || spia(i) ? 0 : rubano === 0 ? 1 : m === 'onesto' || rubano > p / 2 ? 0 : Math.floor(p / rubano);
       assert.equal(g.mazzette[i], prima[i] + preso);
     }
-    assert.equal(new Set(r.duello).size, 2); assert(!r.duello.some((i) => r.fermi.includes(i)));
     for (const i of T) {
       const s = r.soffiate[i]; visto[s.tipo + (s.falsa ? '-falsa' : '')] = 1;
       assert.equal(s.falsa, Object.values(r.falsate).includes(i)); assert(!(s.falsa && spia(i)));
@@ -36,27 +37,24 @@ function partita(p, k, visto) {
         assert.equal(s.lista.filter(spia).length, s.tipo === 'voce' && !s.falsa ? 1 : 0);
       }
       if (s.tipo === 'mani') {
-        assert.equal(s.sporche === (r.mosse[s.su] === 'tocca'), !s.falsa); assert(rubano && !r.fermi.includes(s.su));
+        const q0 = g.round[s.round], al = M.alColpo(g, q0), rubano = q0.manca;
+        if (s.round < t - 1) assert(!g.round.slice(0, -1).some((y) => y.soffiate[i].round === s.round || Object.values(y.pagine).some((z) => z.tipo === 'colpo' && z.round === s.round)));
+        assert.equal(s.sporche === (q0.mosse[s.su] === 'tocca'), !s.falsa); assert(q0.manca && !q0.fermi.includes(s.su)); if (s.round < t - 1) visto.passato = 1;
         // chi legge non deve poterla smentire con ciò che sa: serve almeno una combinazione compatibile
-        const io = r.mosse[i] === 'tocca', liberi = al.filter((q) => q !== i && q !== s.su).length;
+        const io = q0.mosse[i] === 'tocca', liberi = al.filter((q) => q !== i && q !== s.su).length;
         const ok = [...Array(liberi + 1).keys()].some((j) => { const n = j + io + s.sporche; return n > 0 && (!io || M.premio(p, n) === M.premio(p, rubano)); });
         assert(ok || spia(i), 'soffiata impossibile');
       }
-      if (s.tipo === 'voto') {
-        const v = g.round[t - 2].voti; assert.equal(s.nome === v[s.su], !s.falsa); assert.notEqual(s.nome, s.su);
-        assert(M.altri(g, i).some((q) => v[q] === s.nome));
-      }
       if (s.tipo === 'pedina') { assert.equal(s.nome === r.pedina[s.su], !s.falsa); assert.notEqual(s.nome, s.su); }
     }
-    const gi = M.giudici(g, r); assert.equal(gi.length, p - 2);
-    if (x.alzata) M.chiudiDuello(g, Math.floor(rnd() * (gi.length + 1)));
-    else { for (const j of gi) M.credi(g, j, caso(r.duello)); M.chiudiDuello(g); }
-    assert.equal(r.ombra == null, r.giudizio[0] === r.giudizio[1]);
-    g.passo = 0;
-    for (const i of T) M.vota(g, i, caso(M.altri(g, i)), rnd);
-    const c = M.conteggio(g, r);
-    for (const f of r.fermati) { assert.equal(g.mazzette[f], 0); assert(r.pagine[f]); assert(T.every((q) => r.fermati.includes(q) || c[q] < c[f])); }
-    if (T.filter((q) => c[q] === Math.max(...c)).length <= x.fermi) assert(r.fermati.length > 0);
+    const detta = rnd() < .6, prosciolti = g.round.map((q) => q.scagionato).filter((q) => q != null);
+    M.parola(g, detta, rnd);
+    if (detta) assert.equal(r.scagionato, null);
+    else if (prosciolti.length < x.ladri) assert(L.includes(r.scagionato) && !prosciolti.includes(r.scagionato));
+    assert.throws(() => M.ferma(g, T.slice(0, x.fermi + 1)));
+    const chi = T.slice().sort(() => rnd() - .5).slice(0, Math.floor(rnd() * (x.fermi + 1)));
+    M.ferma(g, chi, rnd);
+    for (const f of chi) { assert.equal(g.mazzette[f], 0); assert(r.pagine[f]); }
     M.dopoVoto(g);
   }
   assert.equal(g.fase, 'arringhe');
@@ -77,14 +75,15 @@ for (let p = M.MIN; p <= M.MAX; p++) for (let k = 1; k <= M.maxInfiltrati(p); k+
   const x = M.regole(p, k), visto = {}; let presi = 0;
   assert(x.voti <= x.ladri && M.consigliati(p) <= M.maxInfiltrati(p) && x.nomiVoce < x.ladri);
   for (let n = 0; n < OGNI; n++) presi += partita(p, k, visto);
-  for (const s of ['voce', 'voce-falsa', 'mani', 'mani-falsa', 'voto', 'voto-falsa', 'pedina', 'pedina-falsa', 'copertura']) assert(visto[s], `${p}/${k} mai visto: ${s}`);
+  for (const s of ['voce', 'voce-falsa', 'mani', 'mani-falsa', 'passato', 'pedina', 'pedina-falsa', 'copertura']) assert(visto[s], `${p}/${k} mai visto: ${s}`);
   assert(presi > 0 && presi < OGNI); partite += OGNI; tavoli++;
 }
 // in quattro le regole restano quelle scelte al tavolo
 assert.deepEqual([1, 2, 3, 4].map((n) => M.premio(4, n)), [4, 2, 0, 0]);
-{ const { round, fermi, voti, nomiVoce, voci, dibattito } = M.regole(4, 1); assert.deepEqual([round, fermi, voti, nomiVoce, voci, dibattito], [4, 1, 3, 2, 3, 240]); }
+{ const { round, fermi, voti, nomiVoce, voci } = M.regole(4, 1); assert.deepEqual([round, fermi, voti, nomiVoce, voci], [4, 1, 3, 2, 3]); }
 assert.throws(() => M.nuova(['A', 'B', 'C'])); assert.throws(() => M.nuova(NOMI.slice(0, 5), 2));
 
+assert(M.PAROLE.length >= 40 && new Set(M.PAROLE).size === M.PAROLE.length);
 // sorteggio: equo alla prima partita, raramente ripetuto, mai tre volte di fila, legato al nome e non al posto
 const conta = (passati, nomi = NOMI.slice(0, 4), k = 1) => { const c = nomi.map(() => 0); for (let i = 0; i < 40000; i++) for (const j of M.nuova(nomi, k, rnd, passati).infiltrati) c[j]++; return c.map((x) => x / 40000); };
 const vicino = (c, atteso) => c.forEach((x, i) => assert(Math.abs(x - atteso[i]) < .015, `sorteggio ${c} invece di ${atteso}`));

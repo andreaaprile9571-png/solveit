@@ -3,23 +3,28 @@
 'use strict';
 const Motore = (() => {
   const MIN = 4, MAX = 10, PARTENZA = 2;
+  /* Parole in codice: comuni, ma non così tanto da uscire a ogni frase. */
+  const PAROLE = ['fiducia', 'coincidenza', 'strano', 'logica', 'tranquillo', 'ieri', 'scommessa', 'onestamente', 'matematica', 'silenzio', 'memoria', 'furbo',
+    'calma', 'istinto', 'teatro', 'amico', 'promessa', 'fretta', 'paura', 'sbaglio', 'sguardo', 'storia', 'esempio', 'domanda',
+    'assurdo', 'famiglia', 'rischio', 'pazienza', 'errore', 'evidente', 'innocente', 'confusione', 'vecchio', 'destino', 'dettaglio', 'ragione',
+    'nervoso', 'sincero', 'fortuna', 'trappola', 'alleanza', 'ridere', 'convinto', 'domani', 'segreto', 'piano', 'vergogna', 'scusa'];
   const maxInfiltrati = (p) => Math.floor(p / 3);
   const consigliati = (p) => (p < 7 ? 1 : p < 10 ? 2 : 3);
   /* Tutto ciò che cambia con il numero di giocatori (p) e di infiltrati (k) sta qui. */
   function regole(p, k) {
     const ladri = p - k, r = {
       p, k, ladri,
-      round: p < 7 ? 4 : 3,
+      round: p < 9 ? 4 : 3,
       fermi: p < 8 ? 1 : 2,                                   // quante persone possono andare in fermo a ogni voto
       meta: Math.floor(p / 2),                                // se rubano in più di così, niente per nessuno
-      voti: p === 4 ? 3 : Math.ceil(ladri * 2 / 3),           // voti finali per incastrare un infiltrato
+      voti: p === 4 ? 3 : Math.floor(ladri / 2) + 1,           // voti finali per incastrare un infiltrato
       daPrendere: Math.min(k, 2),
       nomiVoce: Math.max(2, Math.floor(p / (2 * k))),         // quanti nomi ci sono in una «voce»
       voci: Math.min(ladri, 4),                               // quanti ladri ricevono una «voce»
-      alzata: p > 5,                                          // al faccia a faccia si contano le mani invece dei nomi
-      duello: 45, dibattito: p < 6 ? 240 : p < 9 ? 300 : 360, arringa: p < 7 ? 60 : p < 9 ? 45 : 30
+      dibattito: p < 6 ? 300 : p < 9 ? 360 : 420,             // comprende il giro delle soffiate
+      arringa: p < 6 ? 60 : 30
     };
-    r.minuti = 5 * Math.round(((p * .75 + 2 + r.dibattito / 60) * r.round + p * (r.arringa / 60 + .25)) / 5);
+    r.minuti = 5 * Math.round(((p * .25 + 1.5 + r.dibattito / 60) * r.round + p * (r.arringa / 60 + .25) + 2) / 5);
     return r;
   }
   /* Il bottino vale una mazzetta per giocatore: chi ruba se lo divide, arrotondando per difetto, se sono al massimo metà del tavolo. */
@@ -50,13 +55,16 @@ const Motore = (() => {
   }
   function nuova(nomi, k = 1, rnd = Math.random, passati = []) {
     if (nomi.length < MIN || nomi.length > MAX || k < 1 || k > maxInfiltrati(nomi.length)) throw Error('numero di giocatori non valido');
-    const g = { v: 4, nomi, infiltrati: sorteggia(nomi, k, passati, rnd), turno: 0, fase: 'ruoli', passo: 0,
+    const g = { v: 5, nomi, infiltrati: sorteggia(nomi, k, passati, rnd), turno: 0, fase: 'ruoli', passo: 0,
       fermi: [], round: [], votiFinali: {}, esito: null, t: null }, x = R(g);
     g.mazzette = tutti(g).map((i) => (spia(g, i) ? 0 : PARTENZA));
     g.falsi = tutti(g).map((i) => (spia(g, i) ? 1 : 0));
     // il round in cui ciascuno riceve la voce sugli infiltrati, dal secondo in poi (0 = mai)
     const conVoce = mescola(ladri(g), rnd).slice(0, x.voci).concat(g.infiltrati);
     g.voce = tutti(g).map((i) => (conVoce.includes(i) ? 2 + Math.floor(rnd() * (x.round - 1)) : 0));
+    // a ogni round una parola, e un infiltrato che deve dirla: a rotazione, così prima o poi si espongono tutti
+    const giro = mescola(g.infiltrati, rnd);
+    g.parole = mescola(PAROLE, rnd).slice(0, x.round).map((parola, t) => ({ parola, chi: giro[t % k] }));
     return g;
   }
   const ora = (g) => g.round[g.round.length - 1];
@@ -64,7 +72,7 @@ const Motore = (() => {
   function nuovoRound(g) {
     g.turno++;
     g.round.push({ fermi: g.fermi, mosse: {}, pedina: {}, sospetti: {}, falsate: {}, manca: 0, soffiate: {},
-      duello: null, domanda: 0, crede: {}, giudizio: null, ombra: null, voti: {}, fermati: [], pagine: {} });
+      parola: g.parole[g.turno - 1].parola, agente: g.parole[g.turno - 1].chi, detta: null, scagionato: null, fermati: null, pagine: {} });
     g.fase = 'colpo'; g.passo = 0; g.t = null;
   }
   // al colpo vanno tutti, tranne chi è in fermo
@@ -98,18 +106,7 @@ const Motore = (() => {
       else if (r.mosse[i] === 'tocca') g.mazzette[i] += premio(g.nomi.length, r.manca);
     }
     for (const i of tutti(g)) r.soffiate[i] = soffiata(g, i, rnd);
-    r.duello = sfidanti(g, rnd);
-    r.domanda = Math.floor(rnd() * 3);
     g.fase = 'esitoColpo'; g.passo = 0;
-  }
-  /* Chi si affronta dipende solo da fatti pubblici (chi è in fermo, chi si è già affrontato): non deve tradire niente. */
-  function sfidanti(g, rnd) {
-    const fatti = g.round.slice(0, -1).map((r) => r.duello), chi = alColpo(g, ora(g));
-    const volte = (i) => fatti.filter((d) => d.includes(i)).length;
-    const peso = ([a, b]) => volte(a) + volte(b) + (fatti.some((d) => d.includes(a) && d.includes(b)) ? 10 : 0);
-    const coppie = mescola(chi.flatMap((a, k) => chi.slice(k + 1).map((b) => [a, b])), rnd);
-    const min = Math.min(...coppie.map(peso));
-    return mescola(coppie.find((c) => peso(c) === min), rnd);
   }
   // Chi ha rubato capisce dalle proprie mazzette in quanti potevano essere.
   const quantiPossibili = (g, r) => fila(alColpo(g, r).length).map((x) => x + 1).filter((n) => premio(g.nomi.length, n) === premio(g.nomi.length, r.manca));
@@ -121,7 +118,7 @@ const Motore = (() => {
   }
 
   /* Una soffiata falsa non deve mai essere smentita da ciò che chi la legge sa già (se manca qualcosa,
-     il proprio voto, il conteggio dei voti): altrimenti la falsificazione si scoprirebbe da sola. */
+     in quanti hanno rubato, le soffiate e le pagine già viste): altrimenti la falsificazione si scoprirebbe da sola. */
   function soffiata(g, chi, rnd) {
     const r = ora(g), falsa = Object.values(r.falsate).includes(chi), x = r.pedina[chi], quanti = R(g).nomiVoce;
     if (g.voce[chi] === g.turno) {
@@ -130,50 +127,34 @@ const Motore = (() => {
       if (spia(g, chi)) return { tipo: 'copertura', lista: ordina(innocenti.slice(0, quanti)), falsa: false };
       return { tipo: 'voce', lista: ordina(falsa ? innocenti.slice(0, quanti) : [caso(g.infiltrati, rnd), ...innocenti.slice(0, quanti - 1)]), falsa };
     }
-    if (r.manca && inColpo(r, x) && !saGia(g, r, chi)) {
-      const sporche = r.mosse[x] === 'tocca';
-      return { tipo: 'mani', su: x, sporche: falsa ? !sporche : sporche, falsa };
-    }
-    const prec = g.round[g.round.length - 2];
-    if (prec && rnd() < 0.6) {
-      const vero = prec.voti[x];
-      if (!falsa) return { tipo: 'voto', su: x, nome: vero, falsa };
-      const finti = altri(g, x).filter((k) => k !== vero && altri(g, chi).some((i) => prec.voti[i] === k));
-      if (finti.length) return { tipo: 'voto', su: x, nome: caso(finti, rnd), falsa };
+    // che cosa ha fatto x in un colpo in cui mancava qualcosa: questo, oppure uno passato di cui chi legge non ha ancora avuto notizie
+    const utile = (q, t) => q.manca && inColpo(q, x) && !saGia(g, q, chi) && (q === r || !g.round.some((y) =>
+      (y.soffiate[chi] || {}).round === t || Object.values(y.pagine).some((p) => p.tipo === 'colpo' && p.round === t)));
+    const colpi = fila(g.round.length).filter((t) => utile(g.round[t], t));
+    if (colpi.length) {
+      const t = colpi.includes(g.round.length - 1) ? g.round.length - 1 : caso(colpi, rnd), sporche = g.round[t].mosse[x] === 'tocca';
+      return { tipo: 'mani', su: x, round: t, sporche: falsa ? !sporche : sporche, falsa };
     }
     const vero = r.pedina[x];
     return { tipo: 'pedina', su: x, nome: falsa ? caso(altri(g, x).filter((k) => k !== vero), rnd) : vero, falsa };
   }
 
-  const giudici = (g, r) => tutti(g).filter((i) => !r.duello.includes(i));
-  function credi(g, giudice, a) { const r = ora(g); if (!giudici(g, r).includes(giudice) || !r.duello.includes(a)) throw Error('giudizio non valido'); r.crede[giudice] = a; }
-  // mani: con tanti giudici, quanti credono al primo dei due
-  function chiudiDuello(g, mani) {
-    const r = ora(g), gi = giudici(g, r);
-    if (!R(g).alzata) { if (gi.some((j) => r.crede[j] == null)) throw Error('manca un giudizio'); mani = gi.filter((j) => r.crede[j] === r.duello[0]).length; }
-    if (!Number.isInteger(mani) || mani < 0 || mani > gi.length) throw Error('giudizio non valido');
-    const [a, b] = r.giudizio = [mani, gi.length - mani];
-    r.ombra = a === b ? null : r.duello[a > b ? 1 : 0];
-    g.fase = 'dibattito'; g.t = null;
+  /* La parola in codice si svela a tutti prima del voto. Se nessuno l'ha detta, l'infiltrato di turno non ha rischiato:
+     in cambio l'app garantisce che una persona è un ladro. */
+  function parola(g, detta, rnd = Math.random) {
+    const r = ora(g), gia = g.round.map((x) => x.scagionato);
+    r.detta = detta;
+    if (!detta) { const l = ladri(g).filter((i) => !gia.includes(i)); r.scagionato = l.length ? caso(l, rnd) : null; }
+    g.fase = 'voto'; g.passo = 0; g.t = null;
   }
-
-  function vota(g, i, su, rnd = Math.random) {
-    if (i !== g.passo || !altri(g, i).includes(su)) throw Error('voto non valido');
+  // il voto è pubblico, a dito: l'app riceve solo chi va in fermo
+  function ferma(g, chi, rnd = Math.random) {
     const r = ora(g);
-    r.voti[i] = su;
-    if (++g.passo < g.nomi.length) return;
-    // i più votati, finché ci stanno: chi è in parità entra o resta fuori insieme agli altri
-    const c = conteggio(g, r);
-    for (const soglia of [...new Set(c)].filter((x) => x).sort((x, y) => y - x)) {
-      const chi = tutti(g).filter((k) => c[k] >= soglia);
-      if (chi.length > R(g).fermi) break;
-      r.fermati = chi;
-    }
-    g.fermi = r.fermati;
+    if (chi.length > R(g).fermi || new Set(chi).size !== chi.length || !chi.every((i) => tutti(g).includes(i))) throw Error('fermo non valido');
+    r.fermati = g.fermi = ordina(chi);
     for (const k of r.fermati) { r.pagine[k] = pagina(g, k, rnd); g.mazzette[k] = 0; }
     g.fase = 'esitoVoto'; g.passo = 0;
   }
-  const conteggio = (g, r) => tutti(g).map((k) => tutti(g).filter((i) => r.voti[i] === k).length + (r.ombra === k ? 1 : 0));
   function pagina(g, i, rnd) {
     const viste = g.round.map((r) => r.pagine[i]).filter((p) => p && p.tipo === 'colpo').map((p) => p.round);
     const colpi = fila(g.round.length).filter((k) => i in g.round[k].mosse && !viste.includes(k));
@@ -194,6 +175,6 @@ const Motore = (() => {
     g.esito = { preso, presi, contro, vincitori: preso ? ladri(g).filter((k) => g.mazzette[k] === max) : g.infiltrati };
     g.fase = 'esito'; g.passo = 0;
   }
-  return { MIN, MAX, maxInfiltrati, consigliati, regole, premio, R, tutti, altri, spia, ladri, nuova, ora, nuovoRound, inColpo, alColpo, quantiPossibili, mossa, giudici, credi, chiudiDuello, vota, conteggio, dopoVoto, votaFinale };
+  return { PAROLE, MIN, MAX, maxInfiltrati, consigliati, regole, premio, R, tutti, altri, spia, ladri, nuova, ora, nuovoRound, inColpo, alColpo, quantiPossibili, mossa, parola, ferma, dopoVoto, votaFinale };
 })();
 if (typeof module !== 'undefined') module.exports = Motore;
